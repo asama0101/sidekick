@@ -2,10 +2,7 @@ import { expect, test } from 'claude-code/testing'
 
 import {
   addTool,
-  barCells,
   BRANCH_COLOR,
-  classifyCategory,
-  compactIn,
   formatDuration,
   formatRemaining,
   formatTokens,
@@ -13,8 +10,6 @@ import {
   modelColor,
   prettyModel,
   ICONS,
-  ICON_CELLS,
-  fitTail,
   EFFORT_COLORS,
   parseForkReply,
   removeTool,
@@ -51,73 +46,6 @@ test('formatRemaining: m, h m, d h; past or invalid is null', async () => {
   expect(formatRemaining(at((2 * 24 + 3) * 60 * m), now)).toBe('2d 3h')
   expect(formatRemaining(at(-m), now)).toBe(null)
   expect(formatRemaining('not a date', now)).toBe(null)
-})
-
-test('barCells: min 1 cell each, total equals width, rest is free', async () => {
-  const parts = [
-    { id: 'messages' as const, tokens: 800_000 },
-    { id: 'mcp' as const, tokens: 28_000 },
-    { id: 'systemTools' as const, tokens: 16_000 },
-    { id: 'systemPrompt' as const, tokens: 8_000 },
-    { id: 'memory' as const, tokens: 5_000 },
-    { id: 'skills' as const, tokens: 4_000 },
-  ]
-  const cells = barCells(parts, 58, 16)
-  const free = cells.find((c) => c.id === 'free')!.cells
-  const used = cells.filter((c) => c.id !== 'free')
-  expect(free).toBe(7)
-  expect(used.reduce((a, c) => a + c.cells, 0)).toBe(9)
-  expect(used.every((c) => c.cells >= 1)).toBe(true)
-  expect(cells.reduce((a, c) => a + c.cells, 0)).toBe(16)
-
-  const zero = barCells([{ id: 'messages', tokens: 0 }, { id: 'mcp', tokens: 10 }], 50, 10)
-  expect(zero.find((c) => c.id === 'messages')?.cells ?? 0).toBe(0)
-  expect(zero.reduce((a, c) => a + c.cells, 0)).toBe(10)
-
-  const none = barCells(parts, 0, 16)
-  expect(none.filter((c) => c.cells > 0)).toEqual([{ id: 'free', cells: 16 }])
-})
-
-test('barCells: never paints more cells than the usage, even with many small parts', async () => {
-  const parts = [
-    { id: 'messages' as const, tokens: 3_000 },
-    { id: 'mcp' as const, tokens: 28_000 },
-    { id: 'systemTools' as const, tokens: 16_000 },
-    { id: 'systemPrompt' as const, tokens: 8_000 },
-    { id: 'memory' as const, tokens: 5_000 },
-    { id: 'skills' as const, tokens: 4_000 },
-  ]
-  // 5% of 40 = 2 cells: the two largest parts only.
-  const low = barCells(parts, 5, 40)
-  expect(low.filter((c) => c.id !== 'free')).toEqual([
-    { id: 'mcp', cells: 1 },
-    { id: 'systemTools', cells: 1 },
-  ])
-  expect(low.reduce((a, c) => a + c.cells, 0)).toBe(40)
-
-  // Rounding up several small parts must not push the bar past the usage.
-  const rounded = barCells([{ id: 'messages', tokens: 50_757 }, { id: 'mcp', tokens: 85_008 }, { id: 'memory', tokens: 4_773 }, { id: 'skills', tokens: 46 }, { id: 'systemTools', tokens: 82_551 }, { id: 'systemPrompt', tokens: 29_456 }], 53, 15)
-  expect(rounded.filter((c) => c.id !== 'free').reduce((a, c) => a + c.cells, 0)).toBe(8)
-})
-
-test('classifyCategory follows kind and the exact names', async () => {
-  expect(classifyCategory({ name: 'Free space', kind: 'free' })).toBe('free')
-  expect(classifyCategory({ name: 'Autocompact buffer', kind: 'buffer' })).toBe('other')
-  expect(classifyCategory({ name: 'Skills', kind: 'deferred' })).toBe('other')
-  expect(classifyCategory({ name: 'Custom agents', kind: 'used' })).toBe('other')
-  expect(classifyCategory({ name: 'Messages', kind: 'used' })).toBe('messages')
-  expect(classifyCategory({ name: 'MCP tools', kind: 'used' })).toBe('mcp')
-  expect(classifyCategory({ name: 'System tools', kind: 'used' })).toBe('systemTools')
-  expect(classifyCategory({ name: 'System prompt', kind: 'used' })).toBe('systemPrompt')
-  expect(classifyCategory({ name: 'Memory files', kind: 'used' })).toBe('memory')
-  expect(classifyCategory({ name: 'Skills', kind: 'used' })).toBe('skills')
-})
-
-test('compactIn: tokens left before the threshold', async () => {
-  expect(compactIn(860_000, 900_000, true)).toBe(40_000)
-  expect(compactIn(860_000, 900_000, false)).toBe(null)
-  expect(compactIn(860_000, undefined, true)).toBe(null)
-  expect(compactIn(950_000, 900_000, true)).toBe(0)
 })
 
 test('limitRows keeps only five_hour and seven_day', async () => {
@@ -209,21 +137,6 @@ test('stripControl: removes BOM, line/paragraph separators, soft hyphen and ALM'
   expect(stripControl('a\ufeffb\u2028c\u2029d\u00ade\u061cf')).toBe('abcdef')
 })
 
-test('fitTail keeps the tail of a long path, counting full-width characters as 2 cells, and starts it with …', async () => {
-  expect(fitTail('D:/p', 20)).toBe('D:/p')
-  expect(fitTail('D:/claude/local-repo/session-desk', 40)).toBe('D:/claude/local-repo/session-desk')
-  const cut = fitTail('D:/claude/local-repo/session-desk', 20)
-  expect(cut.startsWith('…')).toBe(true)
-  expect(cut.endsWith('session-desk')).toBe(true)
-  expect([...cut].length).toBeLessThanOrEqual(20)
-  // 全角は 2 桁。10 桁なら、全角は 4 文字までと … 
-  const jp = fitTail('D:/資料/設計書/第一版', 10)
-  expect(jp.startsWith('…')).toBe(true)
-  expect(jp.endsWith('第一版')).toBe(true)
-  const cells = [...jp].reduce((sum, ch) => sum + ((ch.codePointAt(0) ?? 0) > 0x2e80 ? 2 : 1), 0)
-  expect(cells).toBeLessThanOrEqual(10)
-})
-
 test('EFFORT_COLORS: low grey, medium plain, high cyan, xhigh and max purple', async () => {
   expect(EFFORT_COLORS.medium).toBe(null)
   expect(EFFORT_COLORS.high).toBe(BRANCH_COLOR)
@@ -240,7 +153,6 @@ test('ICONS: every icon is one emoji that terminals draw 2 cells wide (no text-o
     const point = icon.codePointAt(0) as number
     expect(point >= 0x1f000 || point === 0x23f3 || point === 0x26a1).toBe(true)
   }
-  expect(ICON_CELLS).toBe(3)
 })
 
 test('prettyModel turns a model id into the name people read; unknown forms stay as they are', async () => {

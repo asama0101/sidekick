@@ -1,45 +1,6 @@
-// セッション帯の表示用の純粋な関数。エンジンにも `$` にも触れない。
+// statusline とパネルの表示用の純粋な関数。エンジンにも `$` にも触れない。
 
 import { stripControl } from './lib'
-
-// ---- カテゴリと色 ----
-
-export type CategoryId =
-  | 'messages'
-  | 'mcp'
-  | 'systemTools'
-  | 'systemPrompt'
-  | 'memory'
-  | 'skills'
-  | 'other'
-  | 'free'
-
-export const CATEGORY_COLORS: Record<CategoryId, string> = {
-  messages: '#61afef',
-  mcp: '#c678dd',
-  systemTools: '#56b6c2',
-  systemPrompt: '#7ec699',
-  memory: '#e5c07b',
-  skills: '#d19a66',
-  free: '#55555a',
-  other: '#8b8b8b',
-}
-
-const USED_NAMES: Record<string, CategoryId> = {
-  'System prompt': 'systemPrompt',
-  'System tools': 'systemTools',
-  'MCP tools': 'mcp',
-  'Memory files': 'memory',
-  Skills: 'skills',
-  Messages: 'messages',
-}
-
-// kind と名前（完全一致）で分ける。used 以外の kind は名前を見ない。
-export function classifyCategory(c: { name: string; kind: 'used' | 'free' | 'buffer' | 'deferred' }): CategoryId {
-  if (c.kind === 'free') return 'free'
-  if (c.kind !== 'used') return 'other'
-  return USED_NAMES[c.name] ?? 'other'
-}
 
 // ---- 整形 ----
 
@@ -87,9 +48,6 @@ export const ICONS = {
   remote: '🌐',
 } as const
 
-// アイコンの幅（桁）。絵文字は 2 桁、後ろの空白が 1 桁。
-export const ICON_CELLS = 3
-
 // モデルの id（claude-sonnet-5-5 など）を、人が読む名前（Sonnet 5.5）にする。分からない形は、そのまま返す。末尾の [1m] は (1M) にする。
 export function prettyModel(id: string): string {
   const ctx = /\[(\w+)\]$/.exec(id)
@@ -109,21 +67,6 @@ export function prettyModel(id: string): string {
 
 // effort の色（ステータスラインと同じ）。low は灰色、medium は通常、high は水色、xhigh は紫、max は太字の紫。
 export const EFFORT_COLORS: Record<string, string | null> = { low: '#8a8f9c', medium: null, high: '#4fd6e0', xhigh: '#d78bff', max: '#d78bff' }
-
-// 長い文字列を、末尾（いちばん大事な部分）を残して cells 桁に収める。全角は 2 桁と数える。収まらなければ、先頭を … にする。
-export function fitTail(text: string, cells: number): string {
-  const width = (ch: string) => ((ch.codePointAt(0) ?? 0) > 0x2e80 ? 2 : 1)
-  const chars = [...text]
-  let total = chars.reduce((sum, ch) => sum + width(ch), 0)
-  if (total <= cells) return text
-  let at = 0
-  while (at < chars.length && total + 1 > cells) {
-    total -= width(chars[at] as string)
-    at++
-  }
-
-  return `…${chars.slice(at).join('')}`
-}
 
 export function formatDuration(ms: number): string {
   const total = Math.floor(ms / 1000)
@@ -151,45 +94,7 @@ export function formatRemaining(resetsAtIso: string, nowMs: number): string | nu
   return `${min}m`
 }
 
-// ---- バー ----
-
-// 使用分の長さは round(percent / 100 × width)。その中を parts の比率で分け、残りは free。
-// 0 より大きい項目は最小 1 マス。過不足は最大の項目で合わせる。
-// 項目が使用分のマスより多いときは、トークンの多い項目から used 個だけを塗る（使用率より長く塗らない）。
-export function barCells(
-  parts: { id: CategoryId; tokens: number }[],
-  percent: number,
-  width: number,
-): { id: CategoryId; cells: number }[] {
-  const used = Math.min(width, Math.max(0, Math.round((percent / 100) * width)))
-  const positive = parts.filter(p => p.tokens > 0 && Number.isFinite(p.tokens))
-  const largest = new Set([...positive].sort((a, b) => b.tokens - a.tokens).slice(0, used))
-  const shown = positive.filter(p => largest.has(p))
-  const total = shown.reduce((a, p) => a + p.tokens, 0)
-  const out: { id: CategoryId; cells: number }[] = []
-  if (used > 0 && total > 0) {
-    for (const p of shown) {
-      out.push({ id: p.id, cells: Math.max(1, Math.round((p.tokens / total) * used)) })
-    }
-    // 丸めの過不足は、1 マスずつ最大の項目で合わせる（減らすときは 2 マス以上の項目から）。
-    const biggest = (cells: typeof out) => cells.reduce((a, c) => (c.cells > a.cells ? c : a))
-    let diff = used - out.reduce((a, c) => a + c.cells, 0)
-    for (; diff !== 0; diff += diff > 0 ? -1 : 1) {
-      biggest(diff > 0 ? out : out.filter(c => c.cells > 1)).cells += diff > 0 ? 1 : -1
-    }
-  }
-  const usedCells = out.reduce((a, c) => a + c.cells, 0)
-  if (width - usedCells > 0) out.push({ id: 'free', cells: width - usedCells })
-  return out
-}
-
-// ---- compact と枠 ----
-
-// 自動 compact までの残りトークン。無効・閾値なしは null。
-export function compactIn(tokens: number, threshold: number | undefined, enabled: boolean): number | null {
-  if (!enabled || threshold === undefined) return null
-  return Math.max(0, threshold - tokens)
-}
+// ---- 枠 ----
 
 export type LimitRow = { label: '5時間枠' | '7日枠'; percent: number; remaining: string | null }
 

@@ -97,7 +97,22 @@ function engine(on: any) {
 }
 
 const start = ($: any) => $.session.start({ cwd: 'D:/p', surface: 'terminal', interactive: true })
-const mount = ($: any) => $.ui.mount({ ...PANE, surface: 'terminal' })
+const STATUS = { plugin: 'sidekick', component: 'StatusLine', props: { text: null, isManaged: false, isWorking: false } } as const
+// パネルと statusline の両方を描いて、1 つの木として返す（提案はパネル、実行状態は statusline に出る）。
+const mount = async ($: any) => {
+  const pane = await $.ui.mount({ ...PANE, surface: 'terminal' })
+  const status = await $.ui.mount({ ...STATUS, surface: 'terminal' })
+
+  return {
+    drawn: async () => ({ type: 'Box', props: {}, children: [await pane.drawn(), await status.drawn()] }),
+    press: (a: any) => pane.press(a),
+    find: (a: any) => pane.find(a),
+    unmount: async () => {
+      await pane.unmount()
+      await status.unmount()
+    },
+  }
+}
 const draw = async (ui: any) => textsOf(await ui.drawn())
 const labels = async (ui: any) => labelsOf(await ui.drawn())
 const done = (over: object = {}): any => ({ answer: 'a', durationMs: 5, isAborted: false, turnId: 't1', reason: 'answer', ...over })
@@ -411,7 +426,7 @@ test('a step sent by a click lands in the history', async ($, on) => {
   await turn($)
   await ui.press({ key: 'band-step-0' })
   await settle()
-  await ui.press({ key: 'tab-history' })
+  await ui.press({ key: 'recent-toggle' })
   await settle()
   expect(await draw(ui)).toContain('1. 案 A で進めて')
   await ui.unmount()

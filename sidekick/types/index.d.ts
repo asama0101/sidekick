@@ -1,4 +1,4 @@
-export type Tab = 'history' | 'quick' | 'git'
+export type Tab = 'quick' | 'git'
 
 declare module 'claude-code' {
   interface PluginState {
@@ -26,18 +26,8 @@ declare module 'claude-code' {
         cwd: string | null
         context: { percent: number; tokens: number | null; window: number | null } | null
         rateLimits: { kind: string; percentUsed: number; resetsAt?: string }[]
-        breakdown: {
-          categories: { name: string; kind: string; tokens: number }[]
-          rawMaxTokens: number
-          autoCompactThreshold?: number
-          isAutoCompactEnabled: boolean
-          mcpTools: { name: string; tokens: number }[]
-          memoryFiles: { name: string; tokens: number }[]
-          skills: { name: string; tokens: number }[]
-        } | null
-        exactHeld: boolean
       }
-      bandUi: { exact: boolean; detail: string[] }
+      recentOpen: boolean
       more: { quick: boolean; history: boolean; git: boolean }
       releaseSkip: string[]
       branchSel: string | null

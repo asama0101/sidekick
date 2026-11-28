@@ -2,10 +2,9 @@ import { atom, read, update } from 'claude-code'
 import type { Register } from 'claude-code'
 import type { Tab } from '../types'
 import { addTool, BRANCH_COLOR, ICONS, forkPrompt, limitRows, parseForkReply, removeTool, startTurn, toolLabel } from './band'
-import { renderBand } from './band-view'
+import { renderSteps } from './band-view'
 import type { Next } from './branch'
 import { renderBranchTab } from './branch-view'
-import { breakdownArgs, partsOf } from './breakdown'
 import { blockedByDialog } from './dialog'
 import { cachedEffort, forgetEffort } from './effort'
 import { collect, collectLight, enrich, replaceIfSame } from './git'
@@ -54,23 +53,10 @@ const usageView = atom(
     cwd: null as string | null,
     context: null as { percent: number; tokens: number | null; window: number | null } | null,
     rateLimits: [] as { kind: string; percentUsed: number; resetsAt?: string }[],
-    breakdown: null as {
-      categories: { name: string; kind: string; tokens: number }[]
-      rawMaxTokens: number
-      autoCompactThreshold?: number
-      isAutoCompactEnabled: boolean
-      mcpTools: { name: string; tokens: number }[]
-      memoryFiles: { name: string; tokens: number }[]
-      skills: { name: string; tokens: number }[]
-    } | null,
-    // 「正確に数える」の内訳を出しているか。真のあいだは、概算の取得で breakdown を上書きしない。次の turn.start で戻す。
-    exactHeld: false,
   },
 )
-const bandUi = atom(
-  { plugin: 'sidekick', key: 'bandUi' } as const,
-  { exact: false, detail: [] as string[], legendHidden: true },
-)
+// 「最近送った文」の節を開いているか。
+const recentOpen = atom({ plugin: 'sidekick', key: 'recentOpen' } as const, false)
 
 // 概算の取得のまとめ。running: 取得中、again: 取得中に要求が来た（終わった直後に 1 回だけ取り直す）。session.start で戻す。
 const bandFetch = { running: false, again: false }
@@ -83,11 +69,10 @@ const FORK_TIMEOUT_MS = 30_000
 const branchSel = atom({ plugin: 'sidekick', key: 'branchSel' } as const, null as string | null)
 
 // タブの名前の前のアイコン。
-const TAB_ICON: Record<Tab, string> = { quick: ICONS.quick, history: ICONS.history, git: ICONS.git }
+const TAB_ICON: Record<Tab, string> = { quick: ICONS.quick, git: ICONS.git }
 
 const TABS: readonly { id: Tab; label: string }[] = [
-  { id: 'quick', label: '定型文' },
-  { id: 'history', label: '履歴' },
+  { id: 'quick', label: 'プロンプト' },
   { id: 'git', label: 'Git' },
 ]
 
@@ -206,28 +191,13 @@ async function refreshNow($: any, desk: Desk, withGh: boolean): Promise<void> {
   await refreshBand($, cwd)
 }
 
-// 帯に出す値を読む。個々の失敗は握りつぶし、その項目を空にする。例外は投げない。atom には書かない。
-// exact が真のときだけ内訳を正確に数える（full）。ふだんは概算（summary）。fullOk は、full が失敗したときだけ偽になる。
-async function readBandData($: any, exact: boolean) {
-  let fullOk = exact
+// statusline に出す値を読む。個々の失敗は握りつぶし、その項目を空にする。例外は投げない。atom には書かない。
+async function readBandData($: any) {
   let usage: any = null
   try {
-    usage = await $.session.usage({ breakdown: exact ? 'full' : 'summary' })
+    usage = await $.session.usage()
   } catch {
     // 取れなければ、コンテキストと上限は出さない。
-    fullOk = false
-  }
-  // 正確に数えた結果に内訳が無いときも失敗として扱う（空の内訳が「正確」のまま残らないように）。
-  if (exact && fullOk && !Array.isArray(usage?.context?.breakdown?.categories)) {
-    fullOk = false
-  }
-  // 正確に数えるのに失敗したときは、概算で読み直して帯を保つ。
-  if (exact && !fullOk) {
-    try {
-      usage = await $.session.usage({ breakdown: 'summary' })
-    } catch {
-      usage = null
-    }
   }
   let model: string | null = null
   try {
@@ -244,56 +214,34 @@ async function readBandData($: any, exact: boolean) {
     // ディレクトリは出さない。
   }
   const effort = await cachedEffort($, cwd)
-  return { fullOk, usage, model, cwd, effort }
+
+  return { usage, model, cwd, effort }
 }
 
 // readBandData の結果を atom に書く。
 async function writeBandData($: any, got: Awaited<ReturnType<typeof readBandData>>) {
-  const { fullOk, usage, model, cwd, effort } = got
+  const { usage, model, cwd, effort } = got
   const ctx = usage?.context
   const percent = typeof ctx?.percent === 'number' ? ctx.percent : null
-  const b = ctx?.breakdown
-  // 正確に数えた内訳を出しているあいだは、概算の取得で内訳を上書きしない（書く時点の atom で決める）。
-  await update($, usageView, cur => ({
+  await update($, usageView, () => ({
     model,
     effort,
     cwd,
     context: percent === null ? null : { percent, tokens: typeof ctx.tokens === 'number' ? ctx.tokens : null, window: typeof ctx.window === 'number' ? ctx.window : null },
     rateLimits: Array.isArray(usage?.rateLimits) ? usage.rateLimits : [],
-    exactHeld: fullOk || cur.exactHeld,
-    breakdown: !fullOk && cur.exactHeld
-      ? cur.breakdown
-      : b === undefined || b === null || !Array.isArray(b.categories)
-        ? null
-        : {
-            categories: b.categories.map((c: any) => ({ name: String(c.name), kind: String(c.kind), tokens: Number(c.tokens) || 0 })),
-            rawMaxTokens: b.rawMaxTokens,
-            autoCompactThreshold: b.autoCompactThreshold,
-            isAutoCompactEnabled: b.isAutoCompactEnabled === true,
-            // 1 件ずつの名前: MCP ツールは「サーバー / ツール」、メモリファイルは path、スキルは name。
-            mcpTools: (b.mcpTools ?? []).map((t: any) => ({ name: `${t.serverName} / ${t.name}`, tokens: Number(t.tokens) || 0 })),
-            memoryFiles: (b.memoryFiles ?? []).map((f: any) => ({ name: String(f.path), tokens: Number(f.tokens) || 0 })),
-            skills: (b.skills?.skillFrontmatter ?? []).map((k: any) => ({ name: String(k.name), tokens: Number(k.tokens) || 0 })),
-          },
   }))
 }
 
 // モデル・コンテキスト・上限を読んで atom に書く。例外は投げない。
-// exact が真のときだけ内訳を正確に数える。正確に数えるのが失敗したときだけ偽を返す。
-async function fetchBandData($: any, exact: boolean): Promise<boolean> {
-  let fullOk = exact
+async function fetchBandData($: any): Promise<void> {
   try {
-    const got = await readBandData($, exact)
-    fullOk = got.fullOk
-    await writeBandData($, got)
+    await writeBandData($, await readBandData($))
   } catch {
     // atom を更新できなくても、フックを失敗させない。
   }
-
-  return fullOk || !exact
 }
 
-// 概算の取得を 1 本にまとめる。取得中に来た要求は、終わった直後の 1 回にまとめる（古い結果が新しい結果を上書きしない）。
+// 取得を 1 本にまとめる。取得中に来た要求は、終わった直後の 1 回にまとめる（古い結果が新しい結果を上書きしない）。
 async function fetchSummary($: any): Promise<void> {
   if (bandFetch.running) {
     bandFetch.again = true
@@ -304,7 +252,7 @@ async function fetchSummary($: any): Promise<void> {
   try {
     do {
       bandFetch.again = false
-      await fetchBandData($, false)
+      await fetchBandData($)
     } while (bandFetch.again)
   } finally {
     bandFetch.running = false
@@ -320,42 +268,6 @@ function refetch($: any) {
 async function tick($: any, desk: Desk): Promise<void> {
   desk.refresher?.request(Date.now() >= desk.ghNextAt)
   refetch($)
-}
-
-// 「正確に数える」: full で 1 回だけ読み、成功しても失敗しても exact を戻す。数えている間の押下は無視する。
-async function countExactly($: any) {
-  let mine = false
-  try {
-    await update($, bandUi, v => {
-      // update は書き込みが競り負けると、この関数をやり直す。書けた回の判断だけを残す。
-      mine = !v.exact
-
-      return mine ? { ...v, exact: true } : v
-    })
-  } catch {
-    return
-  }
-  if (!mine) {
-    return
-  }
-  try {
-    if (!(await fetchBandData($, true))) {
-      // 出せなくても、数え直しの結果には関係しない。
-      void Promise.resolve()
-        .then(() => $.ui.toast('正確な数え直しに失敗しました'))
-        .catch(() => {})
-    }
-  } finally {
-    await update($, bandUi, v => ({ ...v, exact: false })).catch(() => {})
-  }
-}
-
-async function toggleDetail($: any, id: string) {
-  await update($, bandUi, v => ({ ...v, detail: v.detail.includes(id) ? v.detail.filter(d => d !== id) : [...v.detail, id] }))
-}
-
-async function toggleLegend($: any) {
-  await update($, bandUi, v => ({ ...v, legendHidden: !v.legendHidden }))
 }
 
 // 「今はしない」。リリースの状態の目印を覚えて（再起動のあとも残す）、段階を読み直す。
@@ -570,8 +482,6 @@ export const register: Register = on => {
     }
     if (e.agentId === undefined) {
       await update($, band, b => ({ ...b, state: 'running' as const, run: startTurn(Date.now()), stop: null, steps: [], recommended: null, turnId: e.turnId }))
-      // 正確に数えた内訳は、新しいターンでは古くなるので、概算に戻す。
-      await update($, usageView, v => (v.exactHeld ? { ...v, exactHeld: false } : v)).catch(() => {})
     }
     refetch($)
 
@@ -612,8 +522,6 @@ export const register: Register = on => {
     forkGuard.userSent = false
     bandFetch.running = false
     bandFetch.again = false
-    // 前のセッションの正確な内訳は、「正確」のまま残さない。内訳は空にして、次の取得で概算が入る。
-    await update($, usageView, v => (v.exactHeld ? { ...v, exactHeld: false, breakdown: null } : v)).catch(() => {})
     desk.timer?.cancel()
     desk.refresher = createRefresher({
       // 更新が例外で止まったときは、「読み込み中」のまま黙らないように、1 回だけ知らせる。
@@ -691,24 +599,10 @@ export const register: Register = on => {
     const { Box, Button, Input, Link, Text } = $.ui.resolve(e)
     const current = await read($, tab)
     const b = await read($, band)
-    const u = await read($, usageView)
-
     const opened = await read($, more)
-    const toggleMore = (id: Tab) => void update($, more, v => ({ ...v, [id]: !v[id] })).catch(() => {})
+    const toggleMore = (id: 'quick' | 'history' | 'git') => void update($, more, v => ({ ...v, [id]: !v[id] })).catch(() => {})
     let body
-    if (current === 'history') {
-      body = renderHistoryTab(
-        { Box, Text, Button },
-        {
-          sent: await read($, history),
-          chosen: await read($, selected),
-          open: opened.history,
-          onToggleFull: n => void update($, selected, now => (now === n ? null : n)).catch(() => {}),
-          onAddQuick: text => void saveQuick($, list => addQuick(list, text)).catch(() => {}),
-          onToggleMore: () => toggleMore('history'),
-        },
-      )
-    } else if (current === 'git') {
+    if (current === 'git') {
       body = renderBranchTab(
         { Box, Text, Button, Link },
         {
@@ -723,6 +617,8 @@ export const register: Register = on => {
         },
       )
     } else {
+      const sent = await read($, history)
+      const isRecentOpen = await read($, recentOpen)
       body = renderQuickTab(
         { Box, Text, Button, Input },
         {
@@ -734,42 +630,50 @@ export const register: Register = on => {
           onRemove: text => void saveQuick($, list => removeQuick(list, list.indexOf(text))).catch(() => {}),
           onMove: (text, delta) => void saveQuick($, list => moveQuick(list, list.indexOf(text), delta)).catch(() => {}),
           onToggleMore: () => toggleMore('quick'),
+          recent: {
+            count: sent.length,
+            open: isRecentOpen,
+            onToggleOpen: () => void update($, recentOpen, v => !v).catch(() => {}),
+            body: isRecentOpen
+              ? renderHistoryTab(
+                  { Box, Text, Button },
+                  {
+                    sent,
+                    chosen: await read($, selected),
+                    open: opened.history,
+                    onToggleFull: n => void update($, selected, now => (now === n ? null : n)).catch(() => {}),
+                    onAddQuick: text => void saveQuick($, list => addQuick(list, text)).catch(() => {}),
+                    onToggleMore: () => toggleMore('history'),
+                  },
+                )
+              : null,
+          },
         },
       )
     }
 
     return (
-      <Box flexDirection="column">
-        {renderBand({ Box, Text, Button }, {
-          run: { state: b.state, tool: toolLabel(b.run), elapsedMs: b.state === 'running' && b.run.startedAt !== null ? Date.now() - b.run.startedAt : null },
-          lastTurn: b.lastTurn,
-          stop: b.stop,
-          model: u.model,
-          effort: u.effort,
-          cwd: u.cwd,
-          context: u.context === null ? null : { ...u.context, parts: partsOf(u.breakdown) },
-          breakdown: breakdownArgs(u.breakdown, await read($, bandUi), u.exactHeld),
-          limits: limitRows(u.rateLimits, Date.now()),
-          git: await read($, bandGit),
-          // 実行中は選択肢を描かない。
+      <Box flexDirection="column" paddingX={1}>
+        <Box flexDirection="column">
+          <Box gap={3}>
+            {TABS.map(item =>
+              current === item.id ? (
+                <Button key={`tab-${item.id}`} plain label={`▸ ${item.label}`} onPress={() => selectTab($, desk, item.id)}>
+                  <Text bold underline color={BRANCH_COLOR}>{`${TAB_ICON[item.id]} ${item.label}`}</Text>
+                </Button>
+              ) : (
+                <Button key={`tab-${item.id}`} plain dimColor label={item.label} onPress={() => selectTab($, desk, item.id)}>
+                  <Text dimColor>{`${TAB_ICON[item.id]} ${item.label}`}</Text>
+                </Button>
+              ),
+            )}
+          </Box>
+          <Box marginTop={1}>{body}</Box>
+        </Box>
+        {/* 実行中は選択肢を描かない。 */}
+        {renderSteps({ Box, Text, Button }, {
           steps: b.state === 'running' || b.steps.length === 0 ? null : { items: b.steps, reason: b.reason, recommended: b.recommended },
-          on: { exact: () => void countExactly($), toggleLegend: () => void toggleLegend($).catch(() => {}), toggleDetail: id => void toggleDetail($, id).catch(() => {}), pick: i => void pickStep($, i).catch(() => {}) },
-          between: <Box flexDirection="column">
-              <Box gap={3}>
-                {TABS.map(item =>
-                  current === item.id ? (
-                    <Button key={`tab-${item.id}`} plain label={`▸ ${item.label}`} onPress={() => selectTab($, desk, item.id)}>
-                      <Text bold underline color={BRANCH_COLOR}>{`${TAB_ICON[item.id]} ${item.label}`}</Text>
-                    </Button>
-                  ) : (
-                    <Button key={`tab-${item.id}`} plain dimColor label={item.label} onPress={() => selectTab($, desk, item.id)}>
-                      <Text dimColor>{`${TAB_ICON[item.id]} ${item.label}`}</Text>
-                    </Button>
-                  ),
-                )}
-              </Box>
-              <Box marginTop={1}>{body}</Box>
-            </Box>,
+          onPick: i => void pickStep($, i).catch(() => {}),
           columns: e.props.bodyColumns,
         })}
       </Box>
