@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 470" font-family="Segoe UI, Yu Gothic UI, sans-serif">
+<title>Sidekick の全体図</title>
+<style>
+:root{--bg:#f3f6f5;--text:#12201d;--muted:#526561;--line:#b4c2be;--sel:#0e6657;--selweak:#d2ebe5;--term:#18211f;--warn:#a65500}
+.h{font-size:15px;font-weight:700;fill:#12201d}
+.n{font-size:13px;fill:#526561}
+.b{font-size:13px;fill:#12201d}
+.m{font-size:13px;fill:#e3efec;font-family:Consolas,monospace}
+.md{font-size:13px;fill:#93aaa5;font-family:Consolas,monospace}
+.mg{font-size:13px;fill:#4fd1b8;font-family:Consolas,monospace}
+.my{font-size:13px;fill:#f0a04b;font-family:Consolas,monospace}
+.tab{fill:#ffffff;stroke:#b4c2be}
+.tabon{fill:#d2ebe5;stroke:#0e6657;stroke-width:1.5}
+.tt{font-size:12px;fill:#12201d}
+.btn{fill:#d2ebe5;stroke:#0e6657;stroke-width:1.2}
+.bt{font-size:12px;fill:#0e6657;font-weight:700}
+.now{fill:#fff4e0;stroke:#a65500;stroke-width:1.2}
+.nowt{font-size:12px;fill:#a65500;font-weight:700}
+.sug{fill:#ffffff;stroke:#0e6657;stroke-width:1.2}
+.arrow{stroke:#0e6657;stroke-width:2;fill:none}
+</style>
+<defs>
+<marker id="ar" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto"><path d="M0 0 L8 4 L0 8 z" fill="#0e6657"/></marker>
+</defs>
+<rect width="900" height="470" fill="#d9e1de"/>
+<text x="20" y="28" class="h">左: 会話と statusline（常時見る数字）　右: パネル（押して Claude に頼む）</text>
+
+<rect x="20" y="44" width="500" height="406" rx="8" fill="#f3f6f5" stroke="#b4c2be" stroke-width="1.5"/>
+<text x="34" y="70" class="h">会話</text>
+<text x="34" y="94" class="n">Claude との会話が並ぶ。</text>
+<rect x="34" y="250" width="472" height="34" rx="4" fill="#ffffff" stroke="#b4c2be"/>
+<text x="46" y="272" class="b">入力欄</text>
+<rect x="34" y="290" width="150" height="26" rx="5" class="btn"/><text x="46" y="308" class="bt">サイドパネルの開閉</text>
+<rect x="34" y="330" width="472" height="104" rx="6" fill="#18211f"/>
+<text x="46" y="352" class="md">statusline（2 行）</text>
+<text x="46" y="376" class="md">📁 D:\p  🌿 main  未 commit 0  🤖 Sonnet 5.5 / high</text>
+<text x="46" y="400" class="mg">📊 ███████░░░░░ 58%</text><text x="206" y="400" class="m">116k / 200k</text>
+<text x="300" y="400" class="my">⏳ 5時間枠 41%</text><text x="410" y="400" class="mg">📅 7日枠 22%</text>
+<text x="46" y="422" class="m">💤 停止中</text>
+
+<rect x="540" y="44" width="340" height="406" rx="8" fill="#f3f6f5" stroke="#0e6657" stroke-width="2"/>
+<text x="554" y="70" class="h">パネル「Sidekick」</text>
+<rect x="554" y="82" width="312" height="62" rx="5" class="now"/>
+<text x="564" y="102" class="nowt">動いている間・止まった直後だけ出る</text>
+<text x="564" y="122" class="b">⚡ 実行中 Bash 0m42s</text>
+<rect x="760" y="108" width="96" height="24" rx="4" class="btn"/><text x="770" y="124" class="bt">■ 止める</text>
+<rect x="554" y="158" width="86" height="24" rx="4" class="tabon"/><text x="560" y="174" class="tt">💬 プロンプト</text>
+<rect x="646" y="158" width="52" height="24" rx="4" class="tab"/><text x="652" y="174" class="tt">🔀 Git</text>
+<text x="554" y="206" class="b">残りのタスクを教えて</text>
+<text x="554" y="224" class="n">▶ 送信  × 削除  ▲ 上へ  ▼ 下へ</text>
+<text x="554" y="248" class="b">/compact</text>
+<text x="554" y="266" class="n">▶ 送信  × 削除  ▲ 上へ  ▼ 下へ</text>
+<text x="554" y="296" class="n">▸ 最近送った文（3）</text>
+<rect x="554" y="330" width="312" height="104" rx="5" class="sug"/>
+<text x="564" y="352" class="h">💡 提案  実装方針の確認待ち</text>
+<text x="564" y="374" class="b">1  A案で進める (推奨)</text>
+<text x="564" y="394" class="b">2  B案で進める</text>
+<text x="564" y="414" class="b">3  /compact を実行（使用率 80% 以上のとき）</text>
+</svg>
