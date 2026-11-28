@@ -43,17 +43,19 @@ test('an error shows a ⚠ row and a 原因を調べて button', async () => {
   expect(find(tree, n => n.type === 'Button')[0]!.props.key).toBe('now-investigate')
 })
 
-test('the stop kinds read エラーで停止, 拒否で停止, 中断', async () => {
-  const row = (kind: 'error' | 'refusal' | 'aborted') => textsOf(renderNow(ui, { ...NONE, error: { tool: 'Edit', kind } })).find(t => t.startsWith('⚠'))
+test('the stop kinds read エラーで停止 and 拒否で停止', async () => {
+  const row = (kind: 'error' | 'refusal') => textsOf(renderNow(ui, { ...NONE, error: { tool: 'Edit', kind } })).find(t => t.startsWith('⚠'))
   expect(row('error')).toBe('⚠ Edit エラーで停止')
   expect(row('refusal')).toBe('⚠ Edit 拒否で停止')
-  expect(row('aborted')).toBe('⚠ Edit 中断')
+})
+
+test('an error that an older version never wrote (undefined) draws no ⚠ row instead of throwing', async () => {
+  expect(renderNow(ui, { ...NONE, error: undefined as any })).toBeNull()
 })
 
 test('investigatePrompt names the tool and the kind', async () => {
   expect(investigatePrompt({ tool: 'Bash', kind: 'error' })).toBe('直近の Bash のエラーの原因を調べて')
   expect(investigatePrompt({ tool: 'Edit', kind: 'refusal' })).toBe('直近の Edit の拒否の原因を調べて')
-  expect(investigatePrompt({ tool: 'Edit', kind: 'aborted' })).toBe('直近の Edit の中断の原因を調べて')
 })
 
 test('control characters in the tool name are removed', async () => {

@@ -117,7 +117,7 @@ test('after an error stop the pane shows ⚠ with the last tool; 原因を調べ
   await ui.unmount()
 })
 
-test('a normal answer leaves no ⚠ row; a refusal and an abort read 拒否で停止 and 中断', async ($, on) => {
+test('a normal answer leaves no ⚠ row; a refusal reads 拒否で停止; an abort leaves no ⚠ row (the person stopped it)', async ($, on) => {
   engine(on)
   await start($)
   const ui = await mount($)
@@ -133,6 +133,22 @@ test('a normal answer leaves no ⚠ row; a refusal and an abort read 拒否で�
   await $.turn.start({ text: 'y', turnId: 't3' })
   await $.turn.complete(done({ turnId: 't3', reason: 'aborted', isAborted: true }))
   await settle()
-  expect(await texts(ui)).toContain('⚠ Edit 中断')
+  expect((await texts(ui)).join(' ')).not.toContain('⚠')
+  await ui.unmount()
+})
+
+test('a turn that used no tool does not borrow the tool name of an earlier turn', async ($, on) => {
+  engine(on)
+  await start($)
+  const ui = await mount($)
+  await $.turn.start({ text: 'a', turnId: 't1' })
+  await $.tool.call({ tool: 'Bash', command: 'ls' })
+  await $.turn.complete(done())
+  await $.turn.start({ text: 'b', turnId: 't2' })
+  await $.turn.complete(done({ turnId: 't2', reason: 'error' }))
+  await settle()
+  const t = await texts(ui)
+  expect(t).toContain('⚠ ツール エラーで停止')
+  expect(t.join(' ')).not.toContain('Bash')
   await ui.unmount()
 })

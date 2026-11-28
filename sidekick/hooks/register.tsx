@@ -44,7 +44,7 @@ const band = atom(
     steps: [] as string[],
     recommended: null as number | null,
     turnId: null as string | null,
-    // 直近に動いていたツールの名前と、直近の停止がエラー・拒否・中断のときの記録（パネル上部の欄に出す）。
+    // 直近に動いていたツールの名前と、直近の停止がエラー・拒否のときの記録（パネル上部の欄に出す）。
     lastTool: null as string | null,
     lastError: null as { tool: string; kind: StopKind } | null,
   },
@@ -405,6 +405,17 @@ async function stopTurn($: any) {
 // `/clear` の 2 度押し。ほかのボタン・タブの切り替えで、1 回目を取り消す。
 const clearGuard = createClearGuard(Date.now)
 
+// コマンドとして実行した文を、ユーザーが送った文として扱う。
+async function noteUserSend($: any, text: string) {
+  if (text.trim() !== '') {
+    await update($, history, list => [...list, text]).catch(() => {})
+  }
+  await update($, band, b => ({ ...b, steps: [], recommended: null })).catch(() => {})
+  if (forkGuard.id !== null) {
+    forkGuard.userSent = true
+  }
+}
+
 // スラッシュコマンドを、入力欄で打ったときと同じに実行する。実行できなければ、文として送る。
 async function execSlash($: any, command: string, args: string) {
   let ran = false
@@ -415,7 +426,10 @@ async function execSlash($: any, command: string, args: string) {
   } catch {
     // 下で、文として送る。
   }
-  if (!ran) {
+  if (ran) {
+    // prompt.submit を通らないので、履歴・提案・fork の印は、ここで自分で整える（prompt.submit のフックと同じ）。
+    await noteUserSend($, args === '' ? `/${command}` : `/${command} ${args}`)
+  } else {
     $.prompt.submit({ text: args === '' ? `/${command}` : `/${command} ${args}` }).catch(() => {
       void Promise.resolve()
         .then(() => $.ui.toast('依頼を送れませんでした'))
@@ -563,7 +577,7 @@ export const register: Register = on => {
       forkGuard.id = null
     }
     if (e.agentId === undefined) {
-      await update($, band, b => ({ ...b, state: 'running' as const, run: startTurn(Date.now()), stop: null, lastError: null, steps: [], recommended: null, turnId: e.turnId }))
+      await update($, band, b => ({ ...b, state: 'running' as const, run: startTurn(Date.now()), stop: null, lastTool: null, lastError: null, steps: [], recommended: null, turnId: e.turnId }))
     }
     refetch($)
 
@@ -586,7 +600,8 @@ export const register: Register = on => {
     if (e.agentId === undefined) {
       const tokens = (e.usage?.input_tokens ?? 0) + (e.usage?.output_tokens ?? 0)
       const stop = e.reason === 'answer' ? null : e.reason
-      await update($, band, b => ({ ...b, state: 'stopped' as const, lastTurn: { durationMs: e.durationMs, tokens }, stop, lastError: stop === null ? null : { tool: b.lastTool ?? 'ツール', kind: stop } }))
+      await update($, band, b => ({ ...b, state: 'stopped' as const, lastTurn: { durationMs: e.durationMs, tokens }, stop, // 自分で止めた（aborted）ときは、原因を調べる対象ではないので、記録しない。
+        lastError: stop === 'error' || stop === 'refusal' ? { tool: b.lastTool ?? 'ツール', kind: stop } : null }))
     }
     refetch($)
     const out = await next(e)

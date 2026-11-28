@@ -1,5 +1,7 @@
 import { expect, test } from 'claude-code/testing'
 
+import { labelsOf, textsOf } from './test-kit'
+
 const PANE = {
   plugin: 'sidekick',
   component: 'Pane',
@@ -33,6 +35,11 @@ function engine(on: any) {
 
     return { text: e.text }
   })
+  // fork の 30 秒の時間切れは、返さない（fork の答えを待たせる）。
+  on('clock.sleep', (_: any, e: any) => (e.ms === 30_000 ? new Promise(() => {}) : { value: undefined }))
+  on('turn.start', (_: any, e: any) => ({ turnId: e.turnId }))
+  on('turn.complete', (_: any, e: any) => ({ text: e.answer }))
+  on('model.fork', () => ({ value: { isAnswered: true, text: JSON.stringify({ reason: 'R', steps: ['案 A で進めて'] }), usage: { input_tokens: 1, output_tokens: 1, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 } } }))
   on('ui.toast', (_: any, e: any) => {
     seen.toasts.push(e.text)
 
@@ -93,5 +100,26 @@ test('switching the tab between the two presses cancels the first /clear press',
   await ui.press({ key: 'tab-quick' })
   await ui.press({ key: 'quick-1' })
   expect(seen.commands).toEqual([])
+  await ui.unmount()
+})
+
+const flush = () => new Promise<void>(resolve => setTimeout(resolve, 0))
+const settle = async () => {
+  for (let i = 0; i < 20; i++) await flush()
+}
+
+test('a command run from a phrase lands in 最近送った文 and clears the old suggestions', async ($, on) => {
+  engine(on)
+  await start($)
+  const ui = await mount($)
+  await $.turn.start({ text: 'hi', turnId: 't1' })
+  await $.turn.complete({ answer: 'a', durationMs: 5, isAborted: false, turnId: 't1', reason: 'answer' })
+  await settle()
+  expect(labelsOf(await ui.drawn())).toContain('案 A で進めて')
+  await ui.press({ key: 'quick-0' })
+  await settle()
+  expect(labelsOf(await ui.drawn())).not.toContain('案 A で進めて')
+  await ui.press({ key: 'recent-toggle' })
+  expect(textsOf(await ui.drawn()).filter(t => /^[0-9]+\. /.test(t))).toEqual(['1. /compact'])
   await ui.unmount()
 })

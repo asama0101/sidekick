@@ -20,7 +20,7 @@ declare module 'claude-code' {
         recommended: number | null
         turnId: string | null
         lastTool: string | null
-        lastError: { tool: string; kind: 'error' | 'refusal' | 'aborted' } | null
+        lastError: { tool: string; kind: 'error' | 'refusal' } | null
       }
       usageView: {
         model: string | null
