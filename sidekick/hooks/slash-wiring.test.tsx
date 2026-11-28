@@ -19,9 +19,9 @@ const PANE = {
 // 0: /compact, 1: /clear, 2: /foo bar baz, 3: 普通の文
 const PHRASES = ['/compact', '/clear', '/foo bar baz', '普通の文']
 
-function engine(on: any) {
+function engine(on: any, phrases: string[] = PHRASES) {
   const seen = { commands: [] as { command: string; args: string }[], submitted: [] as string[], toasts: [] as string[] }
-  on('store.get', (_: any, e: any) => ({ value: e.key === 'quick' ? PHRASES : undefined }))
+  on('store.get', (_: any, e: any) => ({ value: e.key === 'quick' ? phrases : undefined }))
   on('store.set', () => ({ value: undefined }))
   on('session.start', (_: any, e: any) => ({ cwd: e.cwd }))
   on('ui.open', () => ({ value: { isPlaced: true } }))
@@ -132,5 +132,30 @@ test('opening 最近送った文 between the two presses cancels the first /clea
   await ui.press({ key: 'recent-toggle' })
   await ui.press({ key: 'quick-1' })
   expect(seen.commands).toEqual([])
+  await ui.unmount()
+})
+
+// 保存した定型文が空でも、/compact と /clear の固定ボタンは出る。
+const emptyStoreEngine = (on: any) => engine(on, [])
+
+test('the プロンプト tab has fixed /compact and /clear buttons even with no saved phrase', async ($, on) => {
+  const seen = emptyStoreEngine(on)
+  await start($)
+  const ui = await mount($)
+  expect(labelsOf(await ui.drawn())).toEqual(expect.arrayContaining(['/compact', '/clear']))
+  await ui.press({ key: 'cmd-compact' })
+  expect(seen.commands).toEqual([{ command: 'compact', args: '' }])
+  await ui.unmount()
+})
+
+test('the fixed /clear button needs a second press, like a phrase', async ($, on) => {
+  const seen = emptyStoreEngine(on)
+  await start($)
+  const ui = await mount($)
+  await ui.press({ key: 'cmd-clear' })
+  expect(seen.commands).toEqual([])
+  expect(seen.toasts).toContain('もう一度押すと /clear を実行します')
+  await ui.press({ key: 'cmd-clear' })
+  expect(seen.commands).toEqual([{ command: 'clear', args: '' }])
   await ui.unmount()
 })

@@ -738,6 +738,7 @@ export const register: Register = on => {
           onRemove: text => void saveQuick($, list => removeQuick(list, list.indexOf(text))).catch(() => {}),
           onMove: (text, delta) => void saveQuick($, list => moveQuick(list, list.indexOf(text), delta)).catch(() => {}),
           onToggleMore: () => toggleMore('quick'),
+          onCommand: text => void sendQuick($, text),
           recent: {
             count: sent.length,
             open: isRecentOpen,

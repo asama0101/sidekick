@@ -74,3 +74,15 @@ test('effort max is bold; the other efforts are not', async () => {
   expect(bold('max')).toBe(true)
   expect(bold('high')).toBe(false)
 }) 
+
+test('row 1 starts with the model and effort, then the directory and the branch', async () => {
+  const out = joined({ cwd: 'D:/p', git: { branch: 'main', dirtyCount: 3 }, model: 'claude-sonnet-5-5', effort: 'high' })
+  expect(out.indexOf('Sonnet 5.5')).toBeLessThan(out.indexOf('D:/p'))
+  expect(out.indexOf('D:/p')).toBeLessThan(out.indexOf('main'))
+})
+
+test('the context bar is drawn with the thin ▬ like the limit bars, not the full-height █', async () => {
+  const json = JSON.stringify(renderStatusLine(ui, { ...BASE, context: { percent: 58, tokens: 116_000, window: 200_000 } }))
+  expect(json).toContain('▬')
+  expect(json).not.toContain('█')
+})
