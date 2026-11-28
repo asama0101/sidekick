@@ -220,7 +220,6 @@ test('turn.complete brings the context percent and the model to the pane, no tim
   const data = fakeData(on)
   await start($)
   const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
-  expect(await draw(ui)).not.toContain('claude-test-model')
   await $.turn.complete(done({ usage: ZERO_USAGE }))
   await settle()
   const t = await draw(ui)
@@ -671,12 +670,13 @@ test('an older slow fetch cannot overwrite a newer one', async ($, on) => {
   await ui.unmount()
 })
 
-test('the 10 s timer does not fetch the usage while the pane is not placed', async ($, on) => {
+test('the 10 s timer fetches the usage even while the pane is not placed (the status line needs it)', async ($, on) => {
   engine(on, undefined, { ticks: 1, placed: false })
   const data = fakeData(on)
   await start($)
   await settle()
-  expect(data.calls.length).toBe(0)
+  // session.start の取得 1 回と、10 秒ごとの取得 1 回。
+  expect(data.calls.length).toBe(2)
 })
 
 test('the 10 s timer fetches the usage while the pane is placed', async ($, on) => {
@@ -684,7 +684,8 @@ test('the 10 s timer fetches the usage while the pane is placed', async ($, on) 
   const data = fakeData(on)
   await start($)
   await settle()
-  expect(data.calls.length).toBe(1)
+  // session.start の取得 1 回と、10 秒ごとの取得 1 回。
+  expect(data.calls.length).toBe(2)
 })
 
 // 内訳を開くまで進める。

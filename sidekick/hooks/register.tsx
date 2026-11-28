@@ -14,6 +14,7 @@ import { renderHistoryTab } from './history-view'
 import { DEFAULT_QUICK, addQuick, moveQuick, addSkip, parseQuick, parseSkips, removeQuick } from './lib'
 import { renderQuickTab } from './quick-view'
 import { around, createRefresher, ghDelayMs, wantsGh } from './refresh'
+import { renderStatusLine } from './statusline'
 
 const PANE = 'sidekick'
 const STORE_KEY = 'quick'
@@ -158,6 +159,9 @@ async function refreshBand($: any, cwd: string): Promise<void> {
 async function refreshNow($: any, desk: Desk, withGh: boolean): Promise<void> {
   const panes: { id: string; isPlaced: boolean }[] = await $.ui.panes()
   if (!panes.some(pane => pane.id === PANE && pane.isPlaced)) {
+    // パネルがなくても、statusline のために、ブランチと未 commit の数は読む。
+    await refreshBand($, await $.session.cwd())
+
     return
   }
   if ((await read($, tab)) !== 'git') {
@@ -313,13 +317,10 @@ function refetch($: any) {
   void fetchSummary($).catch(() => {})
 }
 
-// 10 秒ごとの更新。パネルが置かれていないときは、帯の取得をしない（Git の更新は refreshNow が自分で確かめる）。
+// 10 秒ごとの更新。statusline がパネルの外にも出るので、パネルが置かれていなくても取得する（Git タブの更新は refreshNow が自分で確かめる）。
 async function tick($: any, desk: Desk): Promise<void> {
   desk.refresher?.request(Date.now() >= desk.ghNextAt)
-  const panes: { id: string; isPlaced: boolean }[] = await $.ui.panes()
-  if (panes.some(pane => pane.id === PANE && pane.isPlaced)) {
-    refetch($)
-  }
+  refetch($)
 }
 
 // 「正確に数える」: full で 1 回だけ読み、成功しても失敗しても exact を戻す。数えている間の押下は無視する。
@@ -655,6 +656,8 @@ export const register: Register = on => {
     }
     // 最初の更新は、保存した答えを読んだあとに頼む（読む前の空の答えで、段階を作らないように）。
     desk.refresher.request(false)
+    // statusline が最初から値を出せるように、使用量も読む。
+    refetch($)
 
     return next(e)
   })
@@ -771,6 +774,29 @@ export const register: Register = on => {
               <Box marginTop={1}>{body}</Box>
             </Box>,
           columns: e.props.bodyColumns,
+        })}
+      </Box>
+    )
+  })
+
+  // statusline: 設定の statusLine コマンドの出力（あれば）の下に、2 行を足す。
+  on('ui.render', { component: 'StatusLine' }, async ($, e, next) => {
+    const { Box, Text } = $.ui.resolve(e)
+    const b = await read($, band)
+    const u = await read($, usageView)
+    const base = await next(e)
+
+    return (
+      <Box flexDirection="column">
+        {base}
+        {renderStatusLine({ Box, Text }, {
+          cwd: u.cwd,
+          git: await read($, bandGit),
+          model: u.model,
+          effort: u.effort,
+          context: u.context,
+          limits: limitRows(u.rateLimits, Date.now()),
+          run: { state: b.state, tool: toolLabel(b.run), elapsedMs: b.state === 'running' && b.run.startedAt !== null ? Date.now() - b.run.startedAt : null },
         })}
       </Box>
     )
