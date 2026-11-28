@@ -12,7 +12,7 @@ import { cachedEffort, forgetEffort } from './effort'
 import { collect, collectLight, enrich, replaceIfSame } from './git'
 import type { Run, Snapshot } from './git'
 import { renderHistoryTab } from './history-view'
-import { DEFAULT_QUICK, addQuick, moveQuick, addSkip, parseQuick, parseSkips, removeQuick } from './lib'
+import { DEFAULT_QUICK, addQuick, createClearGuard, moveQuick, addSkip, parseQuick, parseSkips, parseSlash, removeQuick } from './lib'
 import { renderQuickTab } from './quick-view'
 import { around, createRefresher, ghDelayMs, wantsGh } from './refresh'
 import { renderStatusLine } from './statusline'
@@ -89,6 +89,7 @@ let storeChain: Promise<void> = Promise.resolve()
 let storeStale = false
 
 async function saveQuick($: any, change: (list: string[]) => string[]) {
+  clearGuard.reset()
   let before: string[] = []
   let next: string[] = []
   await update($, quick, list => {
@@ -347,6 +348,7 @@ async function askFork($: any, turnId: string): Promise<void> {
 // 選択肢を押すと、その文をそのまま送る。
 // 二度押しで 2 回送らないように、送る前に、書く時点の atom から選択肢を消す。
 async function pickStep($: any, i: number) {
+  clearGuard.reset()
   // ダイアログが開いているあいだは、選択肢を消さずに、何も送らない。
   if (await blockedByDialog($)) {
     return
@@ -386,6 +388,7 @@ async function pickStep($: any, i: number) {
 
 // 実行中のターンを止める。止められなかったときは、トーストで知らせる。
 async function stopTurn($: any) {
+  clearGuard.reset()
   const id = (await read($, band)).turnId
   if (id === null) {
     return
@@ -399,11 +402,11 @@ async function stopTurn($: any) {
   }
 }
 
-// スラッシュコマンドを、入力欄で打ったときと同じに実行する。実行できなければ、文として送る。ダイアログが開いているあいだは、何もしない。
-async function runSlash($: any, command: string, args: string) {
-  if (await blockedByDialog($)) {
-    return
-  }
+// `/clear` の 2 度押し。ほかのボタン・タブの切り替えで、1 回目を取り消す。
+const clearGuard = createClearGuard(Date.now)
+
+// スラッシュコマンドを、入力欄で打ったときと同じに実行する。実行できなければ、文として送る。
+async function execSlash($: any, command: string, args: string) {
   let ran = false
   try {
     // 知らない名前は reject される。
@@ -421,8 +424,17 @@ async function runSlash($: any, command: string, args: string) {
   }
 }
 
+// ダイアログが開いているあいだは、何もしない。
+async function runSlash($: any, command: string, args: string) {
+  if (await blockedByDialog($)) {
+    return
+  }
+  await execSlash($, command, args)
+}
+
 // 「/compact の提案」の行を押す。0 は /compact を実行、1 は要約の依頼を送る。
 async function pickCompact($: any, i: number) {
+  clearGuard.reset()
   if (i === 0) {
     await runSlash($, 'compact', '')
   } else {
@@ -430,22 +442,40 @@ async function pickCompact($: any, i: number) {
   }
 }
 
-// 定型文を送る。
+// 定型文を送る。`/` で始まる文は、コマンド・スキルとして実行する（`/clear` は 2 度押し）。
 async function sendQuick($: any, text: string) {
   if (await blockedByDialog($)) {
     return
   }
-  $.prompt.submit({ text }).catch(() => {
+  const slash = parseSlash(text)
+  if (slash === null) {
+    clearGuard.reset()
+    $.prompt.submit({ text }).catch(() => {
+      void Promise.resolve()
+        .then(() => $.ui.toast('依頼を送れませんでした'))
+        .catch(() => {})
+    })
+
+    return
+  }
+  if (slash.command === 'clear' && clearGuard.press(text) === 'armed') {
     void Promise.resolve()
-      .then(() => $.ui.toast('依頼を送れませんでした'))
+      .then(() => $.ui.toast('もう一度押すと /clear を実行します'))
       .catch(() => {})
-  })
+
+    return
+  }
+  if (slash.command !== 'clear') {
+    clearGuard.reset()
+  }
+  await execSlash($, slash.command, slash.args)
 }
 
 // Git タブの「次へ進む」を押す。同じ状態（key が同じ）での二度押しは、送らない。Claude が止まったら、また押せる。
 let nextSentKey: string | null = null
 
 async function pressNext($: any, next: Next) {
+  clearGuard.reset()
   // Claude が動いている間は送らない。質問や許可の待ちに依頼が割り込んで、答えが衝突するため。画面の押下が古いこともあるので、ここでも見る。
   // 印は、await の前に付ける（同時に 2 回押されても、1 回しか通らない）。送らないときは戻す。
   if (nextSentKey === next.key) {
@@ -486,6 +516,7 @@ function takeStepSent(text: string): boolean {
 }
 
 async function selectTab($: any, desk: Desk, id: Tab) {
+  clearGuard.reset()
   await update($, tab, () => id)
   if (id === 'git') {
     // gh が失敗して間隔が延びている間は、タブを押しても gh は読み直さない（git は読み直す）。
