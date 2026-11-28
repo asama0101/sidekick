@@ -32,8 +32,8 @@ export function renderStatusLine(ui: Ui, a: StatusArgs) {
 
     return (
       <Box>
-        <Text color={levelColor(percent)}>{'█'.repeat(filled)}</Text>
-        <Text dimColor>{'█'.repeat(BAR_WIDTH - filled)}</Text>
+        <Text color={levelColor(percent)}>{'▬'.repeat(filled)}</Text>
+        <Text dimColor>{'▬'.repeat(BAR_WIDTH - filled)}</Text>
       </Box>
     )
   }
@@ -42,9 +42,6 @@ export function renderStatusLine(ui: Ui, a: StatusArgs) {
   return (
     <Box flexDirection="column">
       <Box gap={2}>
-        {a.cwd !== null && <Text dimColor>{`${ICONS.dir} ${clean(a.cwd)}`}</Text>}
-        {a.git !== null && <Text color={BRANCH_COLOR}>{`${ICONS.branch} ${a.git.branch === null ? '(detached)' : clean(a.git.branch)}`}</Text>}
-        {a.git !== null && a.git.dirtyCount !== null && <Text>{`未 commit ${a.git.dirtyCount}`}</Text>}
         {a.model !== null && (
           <Box gap={1}>
             <Text>{ICONS.model}</Text>
@@ -55,6 +52,9 @@ export function renderStatusLine(ui: Ui, a: StatusArgs) {
             {a.effort !== null && <Text bold={a.effort.toLowerCase() === 'max'} color={EFFORT_COLORS[a.effort.toLowerCase()] ?? undefined}>{clean(a.effort)}</Text>}
           </Box>
         )}
+        {a.cwd !== null && <Text dimColor>{`${ICONS.dir} ${clean(a.cwd)}`}</Text>}
+        {a.git !== null && <Text color={BRANCH_COLOR}>{`${ICONS.branch} ${a.git.branch === null ? '(detached)' : clean(a.git.branch)}`}</Text>}
+        {a.git !== null && a.git.dirtyCount !== null && <Text>{`未 commit ${a.git.dirtyCount}`}</Text>}
       </Box>
       <Box gap={2}>
         {ctx !== null && (
