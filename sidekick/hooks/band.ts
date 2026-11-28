@@ -41,7 +41,6 @@ export const ICONS = {
   sevenDay: '📅',
   branch: '🌿',
   quick: '💬',
-  history: '🕘',
   git: '🔀',
   suggest: '💡',
   local: '💻',

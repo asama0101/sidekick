@@ -52,7 +52,7 @@ export function renderStatusLine(ui: Ui, a: StatusArgs) {
               {clean(prettyModel(a.model))}
             </Text>
             {a.effort !== null && <Text dimColor>/</Text>}
-            {a.effort !== null && <Text color={EFFORT_COLORS[a.effort.toLowerCase()] ?? undefined}>{clean(a.effort)}</Text>}
+            {a.effort !== null && <Text bold={a.effort.toLowerCase() === 'max'} color={EFFORT_COLORS[a.effort.toLowerCase()] ?? undefined}>{clean(a.effort)}</Text>}
           </Box>
         )}
       </Box>

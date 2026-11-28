@@ -123,3 +123,14 @@ test('a command run from a phrase lands in 最近送った文 and clears the old
   expect(textsOf(await ui.drawn()).filter(t => /^[0-9]+\. /.test(t))).toEqual(['1. /compact'])
   await ui.unmount()
 })
+
+test('opening 最近送った文 between the two presses cancels the first /clear press', async ($, on) => {
+  const seen = engine(on)
+  await start($)
+  const ui = await mount($)
+  await ui.press({ key: 'quick-1' })
+  await ui.press({ key: 'recent-toggle' })
+  await ui.press({ key: 'quick-1' })
+  expect(seen.commands).toEqual([])
+  await ui.unmount()
+})

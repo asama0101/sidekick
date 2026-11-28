@@ -13,8 +13,6 @@ declare module 'claude-code' {
       band: {
         run: { startedAt: number | null; tools: { id: number; name: string }[] }
         state: 'running' | 'stopped' | null
-        lastTurn: { durationMs: number; tokens: number } | null
-        stop: 'error' | 'refusal' | 'aborted' | null
         reason: string
         steps: string[]
         recommended: number | null

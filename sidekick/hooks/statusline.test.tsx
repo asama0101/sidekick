@@ -58,3 +58,19 @@ test('control characters in the branch and the directory are removed', async () 
   const out = joined({ cwd: `D:/${ESC}[31mp`, git: { branch: `a${ESC}[31mb`, dirtyCount: 0 } })
   expect(out).not.toContain(ESC)
 })
+
+test('effort max is bold; the other efforts are not', async () => {
+  const bold = (effort: string) => {
+    const tree = renderStatusLine(ui, { ...BASE, model: 'claude-sonnet-5-5', effort }) as any
+    const found: any[] = []
+    const walk = (n: any) => {
+      if (n?.type === 'Text' && n.children?.includes(effort)) found.push(n)
+      for (const c of n?.children ?? []) if (typeof c === 'object' && c !== null) walk(c)
+    }
+    walk(tree)
+
+    return found[0]?.props?.bold === true
+  }
+  expect(bold('max')).toBe(true)
+  expect(bold('high')).toBe(false)
+}) 

@@ -86,7 +86,8 @@ test('the 10 s timer refreshes the usage and the branch while the pane is not pl
   const calls = engine(on, { ticks: 1, placed: false })
   await start($)
   await settle()
-  expect(calls.usage).toBeGreaterThan(0)
+  // session.start の取得 1 回と、10 秒ごとの取得 1 回。10 秒ごとの更新がなければ、1 回のまま。
+  expect(calls.usage).toBe(2)
   const ui = await $.ui.mount(STATUS)
   expect(await draw(ui)).toContain('🌿 feat-x')
   await ui.unmount()

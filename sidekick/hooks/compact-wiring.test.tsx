@@ -106,3 +106,19 @@ test('/compact を実行 runs the command; 要約して続ける sends the summa
   expect(seen.submitted).toEqual(['ここまでの内容を要約して、続きから進めてください'])
   await ui.unmount()
 })
+
+test('a second press on the compact offer within 3 seconds is ignored', async ($, on) => {
+  const seen = engine(on)
+  await start($)
+  await settle()
+  const ui = await mount($)
+  await ui.press({ key: 'compact-step-0' })
+  await ui.press({ key: 'compact-step-0' })
+  await settle()
+  expect(seen.commands).toEqual([{ command: 'compact', args: '' }])
+  // 別の行は、続けて押せる。
+  await ui.press({ key: 'compact-step-1' })
+  await settle()
+  expect(seen.submitted).toEqual(['ここまでの内容を要約して、続きから進めてください'])
+  await ui.unmount()
+})

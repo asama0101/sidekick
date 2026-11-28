@@ -38,8 +38,6 @@ const band = atom(
   {
     run: { startedAt: null as number | null, tools: [] as { id: number; name: string }[] },
     state: null as 'running' | 'stopped' | null,
-    lastTurn: null as { durationMs: number; tokens: number } | null,
-    stop: null as 'error' | 'refusal' | 'aborted' | null,
     reason: '',
     steps: [] as string[],
     recommended: null as number | null,
@@ -278,6 +276,7 @@ async function tick($: any, desk: Desk): Promise<void> {
 
 // 「今はしない」。リリースの状態の目印を覚えて（再起動のあとも残す）、段階を読み直す。
 async function skipRelease($: any, desk: Desk, key: string) {
+  clearGuard.reset()
   await update($, releaseSkip, list => addSkip(list, key)).catch(() => {})
   try {
     await $.store.set(SKIP_STORE_KEY, await read($, releaseSkip))
@@ -288,6 +287,7 @@ async function skipRelease($: any, desk: Desk, key: string) {
 }
 
 async function selectBranch($: any, desk: Desk, name: string) {
+  clearGuard.reset()
   await update($, branchSel, () => name)
   const snap = (await read($, snapshot)) as Snapshot | null
   if (snap !== null) {
@@ -417,7 +417,7 @@ async function noteUserSend($: any, text: string) {
 }
 
 // スラッシュコマンドを、入力欄で打ったときと同じに実行する。実行できなければ、文として送る。
-async function execSlash($: any, command: string, args: string) {
+async function execSlash($: any, command: string, args: string, text: string) {
   let ran = false
   try {
     // 知らない名前は reject される。
@@ -428,9 +428,9 @@ async function execSlash($: any, command: string, args: string) {
   }
   if (ran) {
     // prompt.submit を通らないので、履歴・提案・fork の印は、ここで自分で整える（prompt.submit のフックと同じ）。
-    await noteUserSend($, args === '' ? `/${command}` : `/${command} ${args}`)
+    await noteUserSend($, text)
   } else {
-    $.prompt.submit({ text: args === '' ? `/${command}` : `/${command} ${args}` }).catch(() => {
+    $.prompt.submit({ text }).catch(() => {
       void Promise.resolve()
         .then(() => $.ui.toast('依頼を送れませんでした'))
         .catch(() => {})
@@ -443,12 +443,20 @@ async function runSlash($: any, command: string, args: string) {
   if (await blockedByDialog($)) {
     return
   }
-  await execSlash($, command, args)
+  await execSlash($, command, args, args === '' ? `/${command}` : `/${command} ${args}`)
 }
 
-// 「/compact の提案」の行を押す。0 は /compact を実行、1 は要約の依頼を送る。
+// 「/compact の提案」の行を押す。0 は /compact を実行、1 は要約の依頼を送る。続けて押したときは、3 秒間、2 回目以降を無視する（コマンドが 2 回キューされないように）。
+const lastCompactAt = [0, 0]
+const COMPACT_REPEAT_MS = 3000
+
 async function pickCompact($: any, i: number) {
   clearGuard.reset()
+  const now = Date.now()
+  if (now - (lastCompactAt[i] ?? 0) < COMPACT_REPEAT_MS) {
+    return
+  }
+  lastCompactAt[i] = now
   if (i === 0) {
     await runSlash($, 'compact', '')
   } else {
@@ -482,7 +490,7 @@ async function sendQuick($: any, text: string) {
   if (slash.command !== 'clear') {
     clearGuard.reset()
   }
-  await execSlash($, slash.command, slash.args)
+  await execSlash($, slash.command, slash.args, text)
 }
 
 // Git タブの「次へ進む」を押す。同じ状態（key が同じ）での二度押しは、送らない。Claude が止まったら、また押せる。
@@ -577,7 +585,7 @@ export const register: Register = on => {
       forkGuard.id = null
     }
     if (e.agentId === undefined) {
-      await update($, band, b => ({ ...b, state: 'running' as const, run: startTurn(Date.now()), stop: null, lastTool: null, lastError: null, steps: [], recommended: null, turnId: e.turnId }))
+      await update($, band, b => ({ ...b, state: 'running' as const, run: startTurn(Date.now()), lastTool: null, lastError: null, steps: [], recommended: null, turnId: e.turnId }))
     }
     refetch($)
 
@@ -598,10 +606,9 @@ export const register: Register = on => {
       return next(e)
     }
     if (e.agentId === undefined) {
-      const tokens = (e.usage?.input_tokens ?? 0) + (e.usage?.output_tokens ?? 0)
       const stop = e.reason === 'answer' ? null : e.reason
-      await update($, band, b => ({ ...b, state: 'stopped' as const, lastTurn: { durationMs: e.durationMs, tokens }, stop, // 自分で止めた（aborted）ときは、原因を調べる対象ではないので、記録しない。
-        lastError: stop === 'error' || stop === 'refusal' ? { tool: b.lastTool ?? 'ツール', kind: stop } : null }))
+      // 自分で止めた（aborted）ときは、原因を調べる対象ではないので、記録しない。
+      await update($, band, b => ({ ...b, state: 'stopped' as const, lastError: stop === 'error' || stop === 'refusal' ? { tool: b.lastTool ?? 'ツール', kind: stop } : null }))
     }
     refetch($)
     const out = await next(e)
@@ -617,6 +624,8 @@ export const register: Register = on => {
     forgetEffort()
     forkGuard.id = null
     forkGuard.userSent = false
+    lastCompactAt.fill(0)
+    clearGuard.reset()
     bandFetch.running = false
     bandFetch.again = false
     desk.timer?.cancel()
@@ -694,11 +703,12 @@ export const register: Register = on => {
 
   on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
     const { Box, Button, Input, Link, Text } = $.ui.resolve(e)
-    const current = await read($, tab)
+    // 古い版が 'history' を残していても、「プロンプト」を選んでいるものとして描く。
+    const current = (await read($, tab)) === 'git' ? 'git' : 'quick'
     const b = await read($, band)
     const u = await read($, usageView)
     const opened = await read($, more)
-    const toggleMore = (id: 'quick' | 'history' | 'git') => void update($, more, v => ({ ...v, [id]: !v[id] })).catch(() => {})
+    const toggleMore = (id: 'quick' | 'history' | 'git') => void (clearGuard.reset(), update($, more, v => ({ ...v, [id]: !v[id] })).catch(() => {}))
     let body
     if (current === 'git') {
       body = renderBranchTab(
@@ -731,7 +741,7 @@ export const register: Register = on => {
           recent: {
             count: sent.length,
             open: isRecentOpen,
-            onToggleOpen: () => void update($, recentOpen, v => !v).catch(() => {}),
+            onToggleOpen: () => void (clearGuard.reset(), update($, recentOpen, v => !v).catch(() => {})),
             body: isRecentOpen
               ? renderHistoryTab(
                   { Box, Text, Button },
@@ -739,7 +749,7 @@ export const register: Register = on => {
                     sent,
                     chosen: await read($, selected),
                     open: opened.history,
-                    onToggleFull: n => void update($, selected, now => (now === n ? null : n)).catch(() => {}),
+                    onToggleFull: n => void (clearGuard.reset(), update($, selected, now => (now === n ? null : n)).catch(() => {})),
                     onAddQuick: text => void saveQuick($, list => addQuick(list, text)).catch(() => {}),
                     onToggleMore: () => toggleMore('history'),
                   },
