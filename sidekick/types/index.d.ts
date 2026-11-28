@@ -19,6 +19,8 @@ declare module 'claude-code' {
         steps: string[]
         recommended: number | null
         turnId: string | null
+        lastTool: string | null
+        lastError: { tool: string; kind: 'error' | 'refusal' | 'aborted' } | null
       }
       usageView: {
         model: string | null

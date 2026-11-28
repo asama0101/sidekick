@@ -3,6 +3,8 @@ import type { Register } from 'claude-code'
 import type { Tab } from '../types'
 import { addTool, BRANCH_COLOR, ICONS, forkPrompt, limitRows, parseForkReply, removeTool, startTurn, toolLabel } from './band'
 import { renderSteps } from './band-view'
+import { renderNow } from './now-view'
+import type { StopKind } from './now-view'
 import type { Next } from './branch'
 import { renderBranchTab } from './branch-view'
 import { blockedByDialog } from './dialog'
@@ -42,6 +44,9 @@ const band = atom(
     steps: [] as string[],
     recommended: null as number | null,
     turnId: null as string | null,
+    // 直近に動いていたツールの名前と、直近の停止がエラー・拒否・中断のときの記録（パネル上部の欄に出す）。
+    lastTool: null as string | null,
+    lastError: null as { tool: string; kind: StopKind } | null,
   },
 )
 const usageView = atom(
@@ -379,6 +384,21 @@ async function pickStep($: any, i: number) {
   )
 }
 
+// 実行中のターンを止める。止められなかったときは、トーストで知らせる。
+async function stopTurn($: any) {
+  const id = (await read($, band)).turnId
+  if (id === null) {
+    return
+  }
+  try {
+    await $.turn.abort({ turnId: id })
+  } catch {
+    void Promise.resolve()
+      .then(() => $.ui.toast('止められませんでした'))
+      .catch(() => {})
+  }
+}
+
 // 定型文を送る。
 async function sendQuick($: any, text: string) {
   if (await blockedByDialog($)) {
@@ -452,7 +472,7 @@ export const register: Register = on => {
     // fork の最中でも、Git の更新の要求は出す。
     const shown = forkGuard.id === null && (e as { agentId?: unknown }).agentId === undefined
     if (shown) {
-      await update($, band, b => ({ ...b, run: addTool(b.run, id, tool) }))
+      await update($, band, b => ({ ...b, run: addTool(b.run, id, tool), lastTool: tool }))
       refetch($)
     }
     const refreshes = ['Bash', 'Edit', 'Write'].includes(tool)
@@ -481,7 +501,7 @@ export const register: Register = on => {
       forkGuard.id = null
     }
     if (e.agentId === undefined) {
-      await update($, band, b => ({ ...b, state: 'running' as const, run: startTurn(Date.now()), stop: null, steps: [], recommended: null, turnId: e.turnId }))
+      await update($, band, b => ({ ...b, state: 'running' as const, run: startTurn(Date.now()), stop: null, lastError: null, steps: [], recommended: null, turnId: e.turnId }))
     }
     refetch($)
 
@@ -504,7 +524,7 @@ export const register: Register = on => {
     if (e.agentId === undefined) {
       const tokens = (e.usage?.input_tokens ?? 0) + (e.usage?.output_tokens ?? 0)
       const stop = e.reason === 'answer' ? null : e.reason
-      await update($, band, b => ({ ...b, state: 'stopped' as const, lastTurn: { durationMs: e.durationMs, tokens }, stop }))
+      await update($, band, b => ({ ...b, state: 'stopped' as const, lastTurn: { durationMs: e.durationMs, tokens }, stop, lastError: stop === null ? null : { tool: b.lastTool ?? 'ツール', kind: stop } }))
     }
     refetch($)
     const out = await next(e)
@@ -654,6 +674,12 @@ export const register: Register = on => {
 
     return (
       <Box flexDirection="column" paddingX={1}>
+        {renderNow({ Box, Text, Button }, {
+          running: b.state === 'running' ? { label: toolLabel(b.run), elapsedMs: b.run.startedAt !== null ? Date.now() - b.run.startedAt : null } : null,
+          error: b.state === 'running' ? null : b.lastError,
+          onStop: () => void stopTurn($),
+          onInvestigate: text => void sendQuick($, text),
+        })}
         <Box flexDirection="column">
           <Box gap={3}>
             {TABS.map(item =>
