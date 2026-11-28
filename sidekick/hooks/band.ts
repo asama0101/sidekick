@@ -94,6 +94,16 @@ export function formatRemaining(resetsAtIso: string, nowMs: number): string | nu
   return `${min}m`
 }
 
+// ---- /compact の提案 ----
+
+export const COMPACT_STEPS = ['/compact を実行', '要約して続ける']
+export const SUMMARY_PROMPT = 'ここまでの内容を要約して、続きから進めてください'
+
+// コンテキストの使用率が 80% 以上のとき、提案に足す 2 つ。
+export function compactSteps(percent: number | null): string[] {
+  return percent !== null && percent >= 80 ? [...COMPACT_STEPS] : []
+}
+
 // ---- 枠 ----
 
 export type LimitRow = { label: '5時間枠' | '7日枠'; percent: number; remaining: string | null }

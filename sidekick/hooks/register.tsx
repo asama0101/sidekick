@@ -1,7 +1,7 @@
 import { atom, read, update } from 'claude-code'
 import type { Register } from 'claude-code'
 import type { Tab } from '../types'
-import { addTool, BRANCH_COLOR, ICONS, forkPrompt, limitRows, parseForkReply, removeTool, startTurn, toolLabel } from './band'
+import { addTool, BRANCH_COLOR, compactSteps, ICONS, forkPrompt, limitRows, parseForkReply, removeTool, startTurn, SUMMARY_PROMPT, toolLabel } from './band'
 import { renderSteps } from './band-view'
 import { renderNow } from './now-view'
 import type { StopKind } from './now-view'
@@ -399,6 +399,37 @@ async function stopTurn($: any) {
   }
 }
 
+// スラッシュコマンドを、入力欄で打ったときと同じに実行する。実行できなければ、文として送る。ダイアログが開いているあいだは、何もしない。
+async function runSlash($: any, command: string, args: string) {
+  if (await blockedByDialog($)) {
+    return
+  }
+  let ran = false
+  try {
+    // 知らない名前は reject される。
+    await $.command.run({ command, args })
+    ran = true
+  } catch {
+    // 下で、文として送る。
+  }
+  if (!ran) {
+    $.prompt.submit({ text: args === '' ? `/${command}` : `/${command} ${args}` }).catch(() => {
+      void Promise.resolve()
+        .then(() => $.ui.toast('依頼を送れませんでした'))
+        .catch(() => {})
+    })
+  }
+}
+
+// 「/compact の提案」の行を押す。0 は /compact を実行、1 は要約の依頼を送る。
+async function pickCompact($: any, i: number) {
+  if (i === 0) {
+    await runSlash($, 'compact', '')
+  } else {
+    await sendQuick($, SUMMARY_PROMPT)
+  }
+}
+
 // 定型文を送る。
 async function sendQuick($: any, text: string) {
   if (await blockedByDialog($)) {
@@ -619,6 +650,7 @@ export const register: Register = on => {
     const { Box, Button, Input, Link, Text } = $.ui.resolve(e)
     const current = await read($, tab)
     const b = await read($, band)
+    const u = await read($, usageView)
     const opened = await read($, more)
     const toggleMore = (id: 'quick' | 'history' | 'git') => void update($, more, v => ({ ...v, [id]: !v[id] })).catch(() => {})
     let body
@@ -700,6 +732,7 @@ export const register: Register = on => {
         {renderSteps({ Box, Text, Button }, {
           steps: b.state === 'running' || b.steps.length === 0 ? null : { items: b.steps, reason: b.reason, recommended: b.recommended },
           onPick: i => void pickStep($, i).catch(() => {}),
+          compact: b.state === 'running' ? undefined : { items: compactSteps(u.context?.percent ?? null), onPick: i => void pickCompact($, i).catch(() => {}) },
           columns: e.props.bodyColumns,
         })}
       </Box>

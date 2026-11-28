@@ -2,6 +2,8 @@ import { expect, test } from 'claude-code/testing'
 
 import {
   addTool,
+  COMPACT_STEPS,
+  compactSteps,
   BRANCH_COLOR,
   formatDuration,
   formatRemaining,
@@ -167,4 +169,12 @@ test('prettyModel turns a model id into the name people read; unknown forms stay
   expect(prettyModel('Opus 5.5')).toBe('Opus 5.5')
   expect(prettyModel('gpt-x')).toBe('gpt-x')
   expect(prettyModel('')).toBe('')
+})
+
+test('compactSteps: nothing under 80%, or with no usage; 80% and over offers /compact and the summary', async () => {
+  expect(compactSteps(null)).toEqual([])
+  expect(compactSteps(0)).toEqual([])
+  expect(compactSteps(79)).toEqual([])
+  expect(compactSteps(80)).toEqual(['/compact を実行', '要約して続ける'])
+  expect(compactSteps(100)).toEqual(COMPACT_STEPS)
 })

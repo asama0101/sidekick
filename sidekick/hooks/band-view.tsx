@@ -7,6 +7,8 @@ type Ui = { Box: any; Text: any; Button: any }
 export type StepsArgs = {
   steps: { items: string[]; reason: string; recommended: number | null } | null
   onPick(i: number): void
+  // 提案の下に足す行（/compact の提案）。items が空なら、足さない。
+  compact?: { items: string[]; onPick(i: number): void }
   // 端末の幅（列）。区切り線の長さに使う。
   columns?: number
 }
@@ -18,7 +20,8 @@ const LINE_COLOR = '#6b7080'
 export function renderSteps(ui: Ui, a: StepsArgs) {
   const { Box, Text, Button } = ui
   const st = a.steps
-  if (st === null) {
+  const compact = a.compact?.items ?? []
+  if (st === null && compact.length === 0) {
     return null
   }
   const clean = stripControl
@@ -31,11 +34,11 @@ export function renderSteps(ui: Ui, a: StepsArgs) {
       </Box>
       <Box gap={2} flexWrap="wrap">
         <Text bold>{`${ICONS.suggest} 提案`}</Text>
-        <Text>{clean(st.reason)}</Text>
+        {st !== null && <Text>{clean(st.reason)}</Text>}
       </Box>
-      {st.items.map((item, i) => {
+      {(st?.items ?? []).map((item, i) => {
+        const best = st?.recommended === i
         const text = clean(item)
-        const best = st.recommended === i
 
         return (
           <Button key={`band-step-${i}`} plain label={text} onPress={() => a.onPick(i)}>
@@ -48,6 +51,16 @@ export function renderSteps(ui: Ui, a: StepsArgs) {
                 {' (推奨)'}
               </Text>
             )}
+          </Button>
+        )
+      })}
+      {compact.map((item, i) => {
+        const text = clean(item)
+
+        return (
+          <Button key={`compact-step-${i}`} plain label={text} onPress={() => a.compact?.onPick(i)}>
+            <Text dimColor>{`${(st?.items.length ?? 0) + i + 1}  `}</Text>
+            <Text color="suggestion">{text}</Text>
           </Button>
         )
       })}

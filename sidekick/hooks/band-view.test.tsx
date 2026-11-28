@@ -15,8 +15,8 @@ function find(node: any, pred: (n: Node) => boolean): Node[] {
   return out
 }
 
-const draw = (steps: { items: string[]; reason: string; recommended: number | null } | null, onPick: (i: number) => void = () => {}, columns?: number) =>
-  renderSteps(ui, { steps, onPick, columns }) as Node | null
+const draw = (steps: { items: string[]; reason: string; recommended: number | null } | null, onPick: (i: number) => void = () => {}, columns?: number, compact?: { items: string[]; onPick(i: number): void }) =>
+  renderSteps(ui, { steps, onPick, columns, compact }) as Node | null
 
 test('no steps draws nothing', async () => {
   expect(draw(null)).toBeNull()
@@ -62,4 +62,15 @@ test('the rule is as wide as the pane, less 2 columns, and at least 8', async ()
   expect(width(80)).toBe(78)
   expect(width(4)).toBe(8)
   expect(width(undefined)).toBe(36)
+})
+
+test('compact rows come after the steps, keyed compact-step-N; with no steps they still sit under 💡 提案', async () => {
+  const compact = { items: ['x', 'y'], onPick() {} }
+  const both = draw({ items: ['a'], reason: 'R', recommended: null }, () => {}, undefined, compact)
+  expect(find(both, n => n.type === 'Button').map(b => b.props.key)).toEqual(['band-step-0', 'compact-step-0', 'compact-step-1'])
+  expect(labelsOf(both)).toEqual(['a', 'x', 'y'])
+  const only = draw(null, () => {}, undefined, compact)
+  expect(textsOf(only)).toContain('💡 提案')
+  expect(labelsOf(only)).toEqual(['x', 'y'])
+  expect(draw(null, () => {}, undefined, { items: [], onPick() {} })).toBeNull()
 })
