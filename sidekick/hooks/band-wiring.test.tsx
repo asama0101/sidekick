@@ -2,18 +2,11 @@ import { expect, test } from 'claude-code/testing'
 
 import { labelsOf, textsOf } from './test-kit'
 
+// セッション帯は statusline に移った。使用量・ブランチ・実行状態は、StatusLine の描画で確かめる。
 const PANE = {
   plugin: 'sidekick',
-  component: 'Pane',
-  requestId: 'sidekick',
-  props: {
-    title: 'Sidekick',
-    isFocused: false,
-    bodyColumns: 80,
-    placement: 'dock',
-    scroll: { offset: 0, bodyRows: 30 },
-    view: {},
-  },
+  component: 'StatusLine',
+  props: { text: null, isManaged: false, isWorking: false },
 } as const
 
 const flush = () => new Promise<void>(resolve => setTimeout(resolve, 0))
@@ -107,23 +100,15 @@ test('a running tool shows its name until the call settles; any tool counts; Bas
   await ui.unmount()
 })
 
-test('turn.complete shows 停止中 with the last turn; error and aborted show their word', async ($, on) => {
+test('turn.complete shows 停止中 on the status line', async ($, on) => {
   engine(on)
   await start($)
   const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
   await $.turn.start({ text: 'hi', turnId: 't1' })
-  await $.turn.complete(done({ durationMs: 102000, usage: { input_tokens: 1000, output_tokens: 234, cache_read_input_tokens: 0, cache_creation_input_tokens: 0, model: 'm' } }))
-  const t = await draw(ui)
-  expect(t).toContain('💤 停止中')
-  expect(t).toContain('直近 1m42s')
-  expect(t).toContain('1k tokens')
-  expect(t).not.toContain('エラーで停止')
+  await $.turn.complete(done({ durationMs: 102000 }))
+  expect(await draw(ui)).toContain('💤 停止中')
   await $.turn.complete(done({ reason: 'error' }))
-  expect(await draw(ui)).toContain('エラーで停止')
-  await $.turn.complete(done({ reason: 'aborted', isAborted: true }))
-  const a = await draw(ui)
-  expect(a).toContain('中断')
-  expect(a).not.toContain('エラーで停止')
+  expect(await draw(ui)).toContain('💤 停止中')
   await ui.unmount()
 })
 
@@ -149,38 +134,6 @@ test('without a repository the branch row is absent but the run row is drawn', a
   expect(t).toContain('⚡ 実行中')
   expect(t.some(x => x.startsWith('未 commit'))).toBe(false)
   expect(t).not.toContain('🌿 feat-x')
-  await ui.unmount()
-})
-
-test('the band is drawn above every tab', async ($, on) => {
-  engine(on)
-  await start($)
-  await settle()
-  const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
-  await $.turn.start({ text: 'hi', turnId: 't1' })
-  for (const id of ['tab-history', 'tab-git', 'tab-quick']) {
-    await ui.press({ key: id })
-    await settle()
-    const t = await draw(ui)
-    expect(t).toContain('⚡ 実行中')
-    expect(t).toContain('🌿 feat-x')
-  }
-  await ui.unmount()
-})
-
-test('the tab row sits below the band and above the tab body', async ($, on) => {
-  engine(on)
-  await start($)
-  await settle()
-  const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
-  await $.turn.start({ text: 'hi', turnId: 't1' })
-  await ui.press({ key: 'tab-quick' })
-  await settle()
-  const flat = JSON.stringify(await ui.drawn())
-  const at = (w: string) => flat.indexOf(w)
-  expect(at('Session')).toBeGreaterThan(-1)
-  expect(at('Session')).toBeLessThan(at('tab-quick'))
-  expect(at('tab-quick')).toBeLessThan(at('quick-new-0'))
   await ui.unmount()
 })
 
@@ -220,7 +173,6 @@ test('turn.complete brings the context percent and the model to the pane, no tim
   const data = fakeData(on)
   await start($)
   const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
-  expect(await draw(ui)).not.toContain('claude-test-model')
   await $.turn.complete(done({ usage: ZERO_USAGE }))
   await settle()
   const t = await draw(ui)
@@ -228,7 +180,7 @@ test('turn.complete brings the context percent and the model to the pane, no tim
   expect(t).toContain('58%')
   expect(t).toContain('116k / 200k')
   expect(data.calls.length).toBeGreaterThan(0)
-  expect(data.calls.every(c => c.breakdown === 'summary')).toBe(true)
+  expect(data.calls.every(c => c.breakdown === undefined)).toBe(true)
   await ui.unmount()
 })
 
@@ -303,42 +255,6 @@ test('five_hour and seven_day show two limits', async ($, on) => {
   const c = colorsOf(await ui.drawn())
   expect(c.find(x => x.text === '97%')?.color).toBe('error')
   expect(c.find(x => x.text === '36%')?.color).toBe('success')
-  await ui.unmount()
-})
-
-test('the context bar is split by the breakdown categories colours', async ($, on) => {
-  engine(on)
-  fakeData(on, {
-    usage: {
-      startedAt: 0,
-      context: {
-        window: 200000,
-        tokens: 100000,
-        percent: 50,
-        breakdown: {
-          categories: [cat('Messages', 'used', 60000), cat('System prompt', 'used', 30000), cat('Free space', 'free', 100000), cat('Autocompact buffer', 'buffer', 10000)],
-          rawMaxTokens: 200000,
-          autoCompactThreshold: 160000,
-          isAutoCompactEnabled: true,
-          mcpTools: [{ name: 't', serverName: 's', tokens: 5, isLoaded: true }],
-          memoryFiles: [{ path: 'CLAUDE.md', type: 'User', tokens: 7 }],
-          skills: { totalSkills: 1, includedSkills: 1, tokens: 3, skillFrontmatter: [{ name: 'sk', source: 'x', tokens: 3 }] },
-        },
-      },
-      rateLimits: [],
-    },
-  })
-  await start($)
-  const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
-  await $.turn.complete(done())
-  await settle()
-  const colors = colorsOf(await ui.drawn())
-    .filter(x => /^█+$/.test(x.text))
-    .map(x => x.color)
-  expect(colors).toContain('#61afef')
-  expect(colors).toContain('#7ec699')
-  // 空きの区間は、暗い色（#55555a）の同じ文字。
-  expect(colors).toContain('#55555a')
   await ui.unmount()
 })
 
@@ -420,200 +336,6 @@ async function showLegend(ui: any) {
   await settle()
 }
 
-test('the breakdown rows and 概算 are drawn once the 凡例 is shown, with no 内訳 button', async ($, on) => {
-  engine(on)
-  fakeData(on, { usage: withBreakdown() })
-  await start($)
-  const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
-  await $.turn.complete(done())
-  await settle()
-  await showLegend(ui)
-  const t = await draw(ui)
-  expect(await labels(ui)).not.toContain('▸ 内訳')
-  expect(t).toContain('メッセージ')
-  expect(t).toContain('500k')
-  expect(t).toContain('概算')
-  await ui.unmount()
-})
-
-test('no breakdown from usage: no 内訳 button', async ($, on) => {
-  engine(on)
-  fakeData(on)
-  await start($)
-  const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
-  await $.turn.complete(done())
-  await settle()
-  const t = await draw(ui)
-  expect(t).toContain('58%')
-  expect((await labels(ui)).some(x => x.includes('内訳'))).toBe(false)
-  await ui.unmount()
-})
-
-test('rows are sorted by tokens, buffer and unknown names fold into その他, 空き is last', async ($, on) => {
-  engine(on)
-  fakeData(on, { usage: withBreakdown() })
-  await start($)
-  const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
-  await $.turn.complete(done())
-  await settle()
-  await settle()
-  await showLegend(ui)
-  const t = await draw(ui)
-  const names = ['メッセージ', 'MCP', 'その他', 'システム', '空き']
-  const at = names.map(n => t.indexOf(n))
-  expect(at.every(i => i >= 0)).toBe(true)
-  expect([...at].sort((a, b) => a - b)).toEqual(at)
-  // その他 = 未知の名前 60k + buffer 100k
-  expect(t[t.indexOf('その他') + 1]).toBe('160k')
-  expect(t[t.indexOf('空き') + 1]).toBe('40k')
-  await ui.unmount()
-})
-
-test('the compact line counts the used categories: 860k used, 900k threshold gives あと 40k', async ($, on) => {
-  engine(on)
-  fakeData(on, { usage: withBreakdown() })
-  await start($)
-  const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
-  await $.turn.complete(done())
-  await settle()
-  await settle()
-  expect(await draw(ui)).toContain('自動 compact まで あと 40k（閾値 900k）')
-  await ui.unmount()
-})
-
-test('auto compact disabled: no compact line', async ($, on) => {
-  engine(on)
-  fakeData(on, { usage: withBreakdown({ isAutoCompactEnabled: false }) })
-  await start($)
-  const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
-  await $.turn.complete(done())
-  await settle()
-  await settle()
-  const t = await draw(ui)
-  expect(t).toContain('概算')
-  expect(t.some(x => x.includes('自動 compact'))).toBe(false)
-  await ui.unmount()
-})
-
-test('no threshold: no compact line', async ($, on) => {
-  engine(on)
-  fakeData(on, { usage: withBreakdown({ autoCompactThreshold: undefined }) })
-  await start($)
-  const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
-  await $.turn.complete(done())
-  await settle()
-  await settle()
-  const t = await draw(ui)
-  expect(t).toContain('概算')
-  expect(t.some(x => x.includes('自動 compact'))).toBe(false)
-  await ui.unmount()
-})
-
-test('正確に数える makes exactly one full call; the next fetch is summary again', async ($, on) => {
-  engine(on)
-  const data = fakeData(on, { usage: withBreakdown() })
-  await start($)
-  const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
-  await $.turn.complete(done())
-  await settle()
-  await settle()
-  data.calls.length = 0
-  await ui.press({ key: 'band-exact' })
-  await settle()
-  expect(data.calls.map(c => c.breakdown)).toEqual(['full'])
-  await $.turn.start({ text: 'hi', turnId: 't2' })
-  await settle()
-  expect(data.calls.length).toBeGreaterThan(1)
-  expect(data.calls.slice(1).every(c => c.breakdown === 'summary')).toBe(true)
-  await ui.unmount()
-})
-
-test('a failing full call shows a toast, keeps 概算, and later fetches are summary', async ($, on) => {
-  const gate = engine(on)
-  const calls: any[] = []
-  fakeData(on, {
-    usage: (e: any) => {
-      calls.push(e)
-      if (e.breakdown === 'full') throw new Error('full failed')
-
-      return withBreakdown()
-    },
-  })
-  await start($)
-  const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
-  await $.turn.complete(done())
-  await settle()
-  await settle()
-  await showLegend(ui)
-  calls.length = 0
-  await ui.press({ key: 'band-exact' })
-  await settle()
-  // full は 1 回だけ。失敗したら概算で読み直して、帯は消えない。
-  expect(calls.map(c => c.breakdown)).toEqual(['full', 'summary'])
-  expect(await labels(ui)).toContain('正確に数える')
-  expect(gate.toasts).toEqual(['正確な数え直しに失敗しました'])
-  expect(await draw(ui)).toContain('概算')
-  expect(await draw(ui)).toContain('500k')
-  await $.turn.start({ text: 'hi', turnId: 't2' })
-  await settle()
-  expect(calls.length).toBeGreaterThan(1)
-  expect(calls.slice(1).every(c => c.breakdown === 'summary')).toBe(true)
-  await ui.unmount()
-})
-
-test('the ▸ of MCP, memory and skills rows shows each item, biggest first, and closes again', async ($, on) => {
-  engine(on)
-  fakeData(on, { usage: withBreakdown({}, [cat('MCP tools', 'used', 10000), cat('Memory files', 'used', 700), cat('Skills', 'used', 300), cat('Messages', 'used', 5000)]) })
-  await start($)
-  const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
-  await $.turn.complete(done())
-  await settle()
-  await settle()
-  await showLegend(ui)
-  let t = await draw(ui)
-  expect(t).not.toContain('srv / big')
-  expect((await labels(ui)).filter(x => x === '▸ 1 件ずつ').length).toBe(3)
-  await ui.press({ key: 'band-detail-mcp' })
-  await settle()
-  t = await draw(ui)
-  expect(t.indexOf('srv / big')).toBeGreaterThanOrEqual(0)
-  expect(t.indexOf('srv / big')).toBeLessThan(t.indexOf('srv / small'))
-  expect(t[t.indexOf('srv / big') + 1]).toBe('9k')
-  await ui.press({ key: 'band-detail-memory' })
-  await ui.press({ key: 'band-detail-skills' })
-  await settle()
-  t = await draw(ui)
-  expect(t).toContain('CLAUDE.md')
-  expect(t).toContain('sk')
-  await ui.press({ key: 'band-detail-mcp' })
-  await settle()
-  t = await draw(ui)
-  expect(t).not.toContain('srv / big')
-  expect(t).toContain('CLAUDE.md')
-  await ui.unmount()
-})
-
-test('the 凡例 starts hidden; the button shows the legend rows and hides them again', async ($, on) => {
-  engine(on)
-  fakeData(on, { usage: withBreakdown({}, [cat('Messages', 'used', 5000), cat('MCP tools', 'used', 10000)]) })
-  await start($)
-  const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
-  await $.turn.complete(done())
-  await settle()
-  await settle()
-  const hidden = await draw(ui)
-  expect(hidden).not.toContain('メッセージ')
-  expect(hidden).toContain('概算')
-  expect(await labels(ui)).toContain('凡例を出す')
-  await showLegend(ui)
-  expect(await draw(ui)).toContain('メッセージ')
-  expect(await labels(ui)).toContain('凡例を隠す')
-  await ui.press({ key: 'band-legend' })
-  await settle()
-  expect(await draw(ui)).not.toContain('メッセージ')
-  await ui.unmount()
-})
-
 // ---- 最終レビューの修正: 取得のまとめ方と「正確に数える」 ----
 
 test('a sub-agent tool.call does not fetch the usage', async ($, on) => {
@@ -671,12 +393,13 @@ test('an older slow fetch cannot overwrite a newer one', async ($, on) => {
   await ui.unmount()
 })
 
-test('the 10 s timer does not fetch the usage while the pane is not placed', async ($, on) => {
+test('the 10 s timer fetches the usage even while the pane is not placed (the status line needs it)', async ($, on) => {
   engine(on, undefined, { ticks: 1, placed: false })
   const data = fakeData(on)
   await start($)
   await settle()
-  expect(data.calls.length).toBe(0)
+  // session.start の取得 1 回と、10 秒ごとの取得 1 回。
+  expect(data.calls.length).toBe(2)
 })
 
 test('the 10 s timer fetches the usage while the pane is placed', async ($, on) => {
@@ -684,7 +407,8 @@ test('the 10 s timer fetches the usage while the pane is placed', async ($, on) 
   const data = fakeData(on)
   await start($)
   await settle()
-  expect(data.calls.length).toBe(1)
+  // session.start の取得 1 回と、10 秒ごとの取得 1 回。
+  expect(data.calls.length).toBe(2)
 })
 
 // 内訳を開くまで進める。
@@ -698,129 +422,6 @@ async function openBreakdown($: any) {
 
   return ui
 }
-
-test('a second 正確に数える press while the first is counting is ignored', async ($, on) => {
-  engine(on)
-  const data = fakeData(on, { usage: withBreakdown() })
-  const ui = await openBreakdown($)
-  data.calls.length = 0
-  let release = () => {}
-  data.usageGate = new Promise<void>(resolve => (release = resolve))
-  await ui.press({ key: 'band-exact' })
-  await settle()
-  await ui.press({ key: 'band-exact' })
-  await settle()
-  expect(data.calls.map(c => c.breakdown)).toEqual(['full'])
-  data.usageGate = null
-  release()
-  await settle()
-  // 数え終わったら、また押せる。
-  await ui.press({ key: 'band-exact' })
-  await settle()
-  expect(data.calls.map(c => c.breakdown)).toEqual(['full', 'full'])
-  await ui.unmount()
-})
-
-test('the exact count stays, labelled 正確, through summary fetches until the next turn.start', async ($, on) => {
-  engine(on)
-  const exact = withBreakdown({}, [cat('Messages', 'used', 300000), cat('Free space', 'free', 700000)])
-  const data = fakeData(on, { usage: (e: any) => (e.breakdown === 'full' ? exact : withBreakdown()) })
-  const ui = await openBreakdown($)
-  let t = await draw(ui)
-  expect(t).toContain('500k')
-  expect(t).toContain('概算')
-  await ui.press({ key: 'band-exact' })
-  await settle()
-  t = await draw(ui)
-  expect(t).toContain('300k')
-  expect(t).toContain('正確')
-  expect(t).not.toContain('概算')
-  data.calls.length = 0
-  await $.tool.call({ tool: 'Grep', pattern: 'x' })
-  await $.turn.complete(done({ reason: 'error' }))
-  await settle()
-  expect(data.calls.length).toBeGreaterThan(0)
-  expect(data.calls.every(c => c.breakdown === 'summary')).toBe(true)
-  t = await draw(ui)
-  expect(t).toContain('300k')
-  expect(t).not.toContain('500k')
-  expect(t).toContain('正確')
-  await $.turn.start({ text: 'hi', turnId: 't2' })
-  await settle()
-  t = await draw(ui)
-  expect(t).toContain('500k')
-  expect(t).toContain('概算')
-  expect(t).not.toContain('正確')
-  await ui.unmount()
-})
-
-test('a new session start drops an exact count from before; the next fetch brings the summary back with the label 概算', async ($, on) => {
-  engine(on)
-  const exact = withBreakdown({}, [cat('Messages', 'used', 300000), cat('Free space', 'free', 700000)])
-  fakeData(on, { usage: (e: any) => (e.breakdown === 'full' ? exact : withBreakdown()) })
-  const ui = await openBreakdown($)
-  await ui.press({ key: 'band-exact' })
-  await settle()
-  let t = await draw(ui)
-  expect(t).toContain('正確')
-  expect(t).toContain('300k')
-  await start($)
-  await settle()
-  t = await draw(ui)
-  expect(t).not.toContain('正確')
-  expect(t).not.toContain('300k')
-  await $.turn.complete(done())
-  await settle()
-  t = await draw(ui)
-  expect(t).not.toContain('正確')
-  expect(t).toContain('概算')
-  expect(t).toContain('500k')
-  await ui.unmount()
-})
-
-test('a full call that returns no breakdown counts as a failure: toast, summary numbers kept, 概算', async ($, on) => {
-  const gate = engine(on)
-  const calls: any[] = []
-  fakeData(on, {
-    usage: (e: any) => {
-      calls.push(e)
-
-      return e.breakdown === 'full' ? { startedAt: 0, context: { window: 1000000, tokens: 1, percent: 1 }, rateLimits: [] } : withBreakdown()
-    },
-  })
-  const ui = await openBreakdown($)
-  calls.length = 0
-  await ui.press({ key: 'band-exact' })
-  await settle()
-  expect(calls.map(c => c.breakdown)).toEqual(['full', 'summary'])
-  expect(gate.toasts).toEqual(['正確な数え直しに失敗しました'])
-  const t = await draw(ui)
-  expect(t).toContain('概算')
-  expect(t).not.toContain('正確')
-  expect(t).toContain('500k')
-  await ui.unmount()
-})
-
-test('a toast that fails to show does not stop the 正確に数える button from working again', async ($, on) => {
-  const calls: any[] = []
-  engine(on, undefined, { toastThrows: true })
-  fakeData(on, {
-    usage: (e: any) => {
-      calls.push(e)
-      if (e.breakdown === 'full') throw new Error('full failed')
-
-      return withBreakdown()
-    },
-  })
-  const ui = await openBreakdown($)
-  calls.length = 0
-  await ui.press({ key: 'band-exact' })
-  await settle()
-  await ui.press({ key: 'band-exact' })
-  await settle()
-  expect(calls.filter(c => c.breakdown === 'full').length).toBe(2)
-  await ui.unmount()
-})
 
 // ---- セッション見出しの effort とディレクトリ ----
 

@@ -15,11 +15,14 @@ export type QuickArgs = {
   onRemove(text: string): void
   onMove(text: string, delta: number): void
   onToggleMore(): void
+  // 折りたたんだ「最近送った文」。body は、開いているときだけ描く一覧（描画済み）。
+  recent: { count: number; open: boolean; onToggleOpen(): void; body: any }
 }
 
 export function renderQuickTab(ui: Ui, a: QuickArgs) {
   const { Box, Text, Button, Input } = ui
   const { phrases } = a
+  const recentLabel = `${a.recent.open ? '▾' : '▸'} 最近送った文（${a.recent.count}）`
 
   return (
     <Box flexDirection="column" gap={1}>
@@ -55,6 +58,10 @@ export function renderQuickTab(ui: Ui, a: QuickArgs) {
         </Box>
       ))}
       {renderMore({ Text, Button }, { tab: 'quick', total: phrases.length, open: a.open, onToggle: a.onToggleMore })}
+      <Button key="recent-toggle" plain label={recentLabel} onPress={() => a.recent.onToggleOpen()}>
+        <Text color="suggestion">{recentLabel}</Text>
+      </Button>
+      {a.recent.open && a.recent.body}
     </Box>
   )
 }

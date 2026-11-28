@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 352 1460" width="352" height="1460" font-family="sans-serif" font-size="12">
+<title>決定の木</title>
+<rect x="16" y="16" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="36" fill="#212121">Q1 statusline の実装方式</text>
+<text x="24" y="52" fill="#212121">mod の StatusLine…</text>
+<rect x="16" y="84" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="104" fill="#212121">Q2 statusline に常時出す…</text>
+<text x="24" y="120" fill="#212121">ディレクトリ、ブランチ名と 未c…</text>
+<rect x="16" y="152" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="172" fill="#212121">Q3 Mods（パネル）に残す・移す機…</text>
+<text x="24" y="188" fill="#212121">提案（選択肢ボタンで Claud…</text>
+<rect x="16" y="220" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="240" fill="#212121">Q4 Mods らしい新機能の提案（足…</text>
+<text x="24" y="256" fill="#212121">サブエージェント・ツールの実行一…</text>
+<rect x="16" y="288" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="308" fill="#212121">Q5 🎯 ゴール（1 行）の行き先</text>
+<text x="24" y="324" fill="#212121">廃止する（ゴールを作らせる指示と…</text>
+<rect x="16" y="356" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="376" fill="#212121">Q6 実行状態（⚡実行中 / 💤停止中…</text>
+<text x="24" y="392" fill="#212121">statusline に出す（⚡…</text>
+<rect x="16" y="424" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="444" fill="#212121">Q7 statusline の行数と並…</text>
+<text x="24" y="460" fill="#212121">2 行（1 行目: ディレクトリ…</text>
+<rect x="16" y="492" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="512" fill="#212121">Q8 /clear など会話が消えるコ…</text>
+<text x="24" y="528" fill="#212121">/clear だけ、押すと「もう…</text>
+<rect x="16" y="560" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="580" fill="#212121">Q9 D（/compact 提案）を出…</text>
+<text x="24" y="596" fill="#212121">80% 以上（赤になったとき）</text>
+<rect x="16" y="628" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="648" fill="#212121">Q10 Q4 で選んだ B・E・G（実行…</text>
+<text x="24" y="664" fill="#212121">上部に「いま」の欄を作る: B …</text>
+<rect x="16" y="696" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="716" fill="#212121">Q11 🎯 ゴールを出す行</text>
+<text x="24" y="732" fill="#212121">決着</text>
+<rect x="16" y="764" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="784" fill="#212121">Q12 コンテキストの凡例・内訳・「正確…</text>
+<text x="24" y="800" fill="#212121">廃止する（statusline …</text>
+<rect x="16" y="832" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="852" fill="#212121">Q13 定型文タブと履歴タブのまとめ方</text>
+<text x="24" y="868" fill="#212121">定型文を主にし、「最近送った文」…</text>
+<rect x="16" y="900" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="920" fill="#212121">Q14 まとめたタブの名前</text>
+<text x="24" y="936" fill="#212121">プロンプト</text>
+<rect x="16" y="968" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="988" fill="#212121">Q15 上部の欄の見出し</text>
+<text x="24" y="1004" fill="#212121">見出しなし（⚡ と ⚠ の行だけ…</text>
+<rect x="16" y="1036" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="1056" fill="#212121">Q16 追加機能（B・D・E・I）を確定…</text>
+<text x="24" y="1072" fill="#212121">この SPEC を承認したあと、…</text>
+<rect x="16" y="1104" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="1124" fill="#212121">Q17 settings.json に …</text>
+<text x="24" y="1140" fill="#212121">併用を許容する（コマンドの出力の…</text>
+<rect x="16" y="1172" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="1192" fill="#212121">Q18 端末の幅が狭いときの statu…</text>
+<text x="24" y="1208" fill="#212121">特に処理しない（端末の端で切れる…</text>
+<rect x="16" y="1240" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="1260" fill="#212121">Q19 実機で動かなかった機能の扱い</text>
+<text x="24" y="1276" fill="#212121">その機能を外す（受入条件から除く…</text>
+<rect x="16" y="1308" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="1328" fill="#212121">Q20 /clear の 2 度押しの条…</text>
+<text x="24" y="1344" fill="#212121">1 回目の押下から 3 秒以内に…</text>
+<rect x="16" y="1376" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="1396" fill="#212121">Q21 ボタンを押したときの動作（送る文…</text>
+<text x="24" y="1412" fill="#212121">「/compact を実行」は、…</text>
+</svg>

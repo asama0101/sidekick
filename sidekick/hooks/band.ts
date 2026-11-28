@@ -1,45 +1,6 @@
-// セッション帯の表示用の純粋な関数。エンジンにも `$` にも触れない。
+// statusline とパネルの表示用の純粋な関数。エンジンにも `$` にも触れない。
 
 import { stripControl } from './lib'
-
-// ---- カテゴリと色 ----
-
-export type CategoryId =
-  | 'messages'
-  | 'mcp'
-  | 'systemTools'
-  | 'systemPrompt'
-  | 'memory'
-  | 'skills'
-  | 'other'
-  | 'free'
-
-export const CATEGORY_COLORS: Record<CategoryId, string> = {
-  messages: '#61afef',
-  mcp: '#c678dd',
-  systemTools: '#56b6c2',
-  systemPrompt: '#7ec699',
-  memory: '#e5c07b',
-  skills: '#d19a66',
-  free: '#55555a',
-  other: '#8b8b8b',
-}
-
-const USED_NAMES: Record<string, CategoryId> = {
-  'System prompt': 'systemPrompt',
-  'System tools': 'systemTools',
-  'MCP tools': 'mcp',
-  'Memory files': 'memory',
-  Skills: 'skills',
-  Messages: 'messages',
-}
-
-// kind と名前（完全一致）で分ける。used 以外の kind は名前を見ない。
-export function classifyCategory(c: { name: string; kind: 'used' | 'free' | 'buffer' | 'deferred' }): CategoryId {
-  if (c.kind === 'free') return 'free'
-  if (c.kind !== 'used') return 'other'
-  return USED_NAMES[c.name] ?? 'other'
-}
 
 // ---- 整形 ----
 
@@ -73,7 +34,6 @@ export function modelColor(name: string): string {
 export const ICONS = {
   model: '🤖',
   dir: '📁',
-  goal: '🎯',
   stopped: '💤',
   running: '⚡',
   context: '📊',
@@ -81,15 +41,11 @@ export const ICONS = {
   sevenDay: '📅',
   branch: '🌿',
   quick: '💬',
-  history: '🕘',
   git: '🔀',
   suggest: '💡',
   local: '💻',
   remote: '🌐',
 } as const
-
-// アイコンの幅（桁）。絵文字は 2 桁、後ろの空白が 1 桁。
-export const ICON_CELLS = 3
 
 // モデルの id（claude-sonnet-5-5 など）を、人が読む名前（Sonnet 5.5）にする。分からない形は、そのまま返す。末尾の [1m] は (1M) にする。
 export function prettyModel(id: string): string {
@@ -110,21 +66,6 @@ export function prettyModel(id: string): string {
 
 // effort の色（ステータスラインと同じ）。low は灰色、medium は通常、high は水色、xhigh は紫、max は太字の紫。
 export const EFFORT_COLORS: Record<string, string | null> = { low: '#8a8f9c', medium: null, high: '#4fd6e0', xhigh: '#d78bff', max: '#d78bff' }
-
-// 長い文字列を、末尾（いちばん大事な部分）を残して cells 桁に収める。全角は 2 桁と数える。収まらなければ、先頭を … にする。
-export function fitTail(text: string, cells: number): string {
-  const width = (ch: string) => ((ch.codePointAt(0) ?? 0) > 0x2e80 ? 2 : 1)
-  const chars = [...text]
-  let total = chars.reduce((sum, ch) => sum + width(ch), 0)
-  if (total <= cells) return text
-  let at = 0
-  while (at < chars.length && total + 1 > cells) {
-    total -= width(chars[at] as string)
-    at++
-  }
-
-  return `…${chars.slice(at).join('')}`
-}
 
 export function formatDuration(ms: number): string {
   const total = Math.floor(ms / 1000)
@@ -152,45 +93,17 @@ export function formatRemaining(resetsAtIso: string, nowMs: number): string | nu
   return `${min}m`
 }
 
-// ---- バー ----
+// ---- /compact の提案 ----
 
-// 使用分の長さは round(percent / 100 × width)。その中を parts の比率で分け、残りは free。
-// 0 より大きい項目は最小 1 マス。過不足は最大の項目で合わせる。
-// 項目が使用分のマスより多いときは、トークンの多い項目から used 個だけを塗る（使用率より長く塗らない）。
-export function barCells(
-  parts: { id: CategoryId; tokens: number }[],
-  percent: number,
-  width: number,
-): { id: CategoryId; cells: number }[] {
-  const used = Math.min(width, Math.max(0, Math.round((percent / 100) * width)))
-  const positive = parts.filter(p => p.tokens > 0 && Number.isFinite(p.tokens))
-  const largest = new Set([...positive].sort((a, b) => b.tokens - a.tokens).slice(0, used))
-  const shown = positive.filter(p => largest.has(p))
-  const total = shown.reduce((a, p) => a + p.tokens, 0)
-  const out: { id: CategoryId; cells: number }[] = []
-  if (used > 0 && total > 0) {
-    for (const p of shown) {
-      out.push({ id: p.id, cells: Math.max(1, Math.round((p.tokens / total) * used)) })
-    }
-    // 丸めの過不足は、1 マスずつ最大の項目で合わせる（減らすときは 2 マス以上の項目から）。
-    const biggest = (cells: typeof out) => cells.reduce((a, c) => (c.cells > a.cells ? c : a))
-    let diff = used - out.reduce((a, c) => a + c.cells, 0)
-    for (; diff !== 0; diff += diff > 0 ? -1 : 1) {
-      biggest(diff > 0 ? out : out.filter(c => c.cells > 1)).cells += diff > 0 ? 1 : -1
-    }
-  }
-  const usedCells = out.reduce((a, c) => a + c.cells, 0)
-  if (width - usedCells > 0) out.push({ id: 'free', cells: width - usedCells })
-  return out
+export const COMPACT_STEPS = ['/compact を実行', '要約して続ける']
+export const SUMMARY_PROMPT = 'ここまでの内容を要約して、続きから進めてください'
+
+// コンテキストの使用率が 80% 以上のとき、提案に足す 2 つ。
+export function compactSteps(percent: number | null): string[] {
+  return percent !== null && percent >= 80 ? [...COMPACT_STEPS] : []
 }
 
-// ---- compact と枠 ----
-
-// 自動 compact までの残りトークン。無効・閾値なしは null。
-export function compactIn(tokens: number, threshold: number | undefined, enabled: boolean): number | null {
-  if (!enabled || threshold === undefined) return null
-  return Math.max(0, threshold - tokens)
-}
+// ---- 枠 ----
 
 export type LimitRow = { label: '5時間枠' | '7日枠'; percent: number; remaining: string | null }
 
@@ -211,7 +124,6 @@ export function limitRows(
 
 // ---- fork の返答の解析 ----
 
-const GOAL_MAX = 40
 const REASON_MAX = 30
 const STEP_MAX = 40
 const STEPS_MAX = 4
@@ -229,8 +141,8 @@ function fit(value: unknown, max: number): string | null {
   return text !== '' && text.length <= max ? text : null
 }
 
-export function parseForkReply(text: string, prevGoal: string | null): { goal: string | null; reason: string; steps: string[]; recommended: number | null } {
-  const broken = { goal: prevGoal, reason: WAITING, steps: [] as string[], recommended: null }
+export function parseForkReply(text: string): { reason: string; steps: string[]; recommended: number | null } {
+  const broken = { reason: WAITING, steps: [] as string[], recommended: null }
   const from = text.indexOf('{')
   const to = text.lastIndexOf('}')
   if (from < 0 || to < from) return broken
@@ -242,7 +154,6 @@ export function parseForkReply(text: string, prevGoal: string | null): { goal: s
   }
   if (typeof json !== 'object' || json === null) return broken
   const obj = json as Record<string, unknown>
-  if (typeof obj.goal !== 'string') return broken
   // 捨てた案があっても、recommended は元の並びの番号で来るので、残した案の番号に直す。
   const kept = (Array.isArray(obj.steps) ? obj.steps : [])
     .map((s, at) => ({ text: fit(s, STEP_MAX), at }))
@@ -251,7 +162,6 @@ export function parseForkReply(text: string, prevGoal: string | null): { goal: s
   const rec = kept.findIndex(s => s.at === obj.recommended)
 
   return {
-    goal: fit(obj.goal, GOAL_MAX) ?? prevGoal,
     reason: fit(obj.reason, REASON_MAX) ?? WAITING,
     steps: kept.map(s => s.text),
     recommended: rec >= 0 ? rec : null,
@@ -259,12 +169,10 @@ export function parseForkReply(text: string, prevGoal: string | null): { goal: s
 }
 
 // fork への指示。fork は会話ごと引き継ぐので、直前の返答は渡さない。
-export function forkPrompt(prevGoal: string | null): string {
+export function forkPrompt(): string {
   return [
     '直前の返答について、JSON だけを返してください。説明や前置きは書かないでください。',
-    '形式: {"goal": "<1行、40字以内>", "reason": "<止まった理由、30字以内>", "steps": [...], "recommended": <番号または null>}',
-    `前回のゴール: ${prevGoal ?? 'なし'}`,
-    'goal は、会話の目的が大きく変わったときだけ書き換え、そうでなければ前回のゴールをそのまま返す（前回のゴールがなければ新しく書く）。',
+    '形式: {"reason": "<止まった理由、30字以内>", "steps": [...], "recommended": <番号または null>}',
     'steps は、返答が人の判断を求めているとき（質問、案の選択、確認待ち、エラーの対処）だけ、次に頼みそうな行動を最大 4 個、1 つ 40 字以内の具体的な命令文で返す。判断が要らなければ空配列を返す。',
     'recommended は、steps のうち、あなたが勧める 1 つの番号（0 始まり）。案を比べて勧められるときだけ書き、勧める案がなければ null にする。',
     '返答にない新しい作業を足さない。',

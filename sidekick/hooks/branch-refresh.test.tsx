@@ -88,7 +88,7 @@ test('pressing the ブランチ tab reads git and gh; the other tabs read only t
   const e = engine(on)
   await start($)
   const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
-  await ui.press({ key: 'tab-history' })
+  await ui.press({ key: 'tab-quick' })
   await settle(e.calls)
   expect(e.calls.slice().sort()).toEqual(LIGHT.slice().sort())
   expect(e.calls.some(c => c.includes('for-each-ref'))).toBe(false)
@@ -111,16 +111,18 @@ test('on another tab, the folder is checked again after the git reads, before ba
   e.cfg.onRun = () => order.push('run')
   await start($)
   await settle(e.calls)
-  expect(order.join(' ')).toBe('cwd run run cwd')
+  // 先頭の cwd は、session.start の使用量の取得（statusline 用）が読むもの。
+  expect(order.join(' ')).toBe('cwd cwd run run cwd')
 })
 
-test('nothing is read while the panel is not placed, even on the ブランチ tab', async ($, on) => {
+test('while the panel is not placed, only the branch and the uncommitted count are read (for the status line), even on the ブランチ tab', async ($, on) => {
   const e = engine(on, false)
   await start($)
   const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
   await ui.press({ key: 'tab-git' })
   await settle(e.calls)
-  expect(e.calls.length).toBe(0)
+  expect(e.calls.length).toBeGreaterThan(0)
+  expect(e.calls.every(c => c.endsWith('symbolic-ref -q HEAD') || c.endsWith('status --porcelain=v1 -z'))).toBe(true)
   await ui.unmount()
 })
 
@@ -218,7 +220,7 @@ test('pressing the ブランチ tab again does not call gh while it is backing o
   await settle(e.calls)
   expect(gh(e.calls)).toBe(1)
   const gitBefore = git(e.calls)
-  await ui.press({ key: 'tab-history' })
+  await ui.press({ key: 'tab-quick' })
   await ui.press({ key: 'tab-git' })
   await settle(e.calls)
   expect(gh(e.calls)).toBe(1)
@@ -233,7 +235,7 @@ test('pressing the ブランチ tab again reads gh again when gh last succeeded'
   await ui.press({ key: 'tab-git' })
   await settle(e.calls)
   expect(gh(e.calls)).toBe(1)
-  await ui.press({ key: 'tab-history' })
+  await ui.press({ key: 'tab-quick' })
   await ui.press({ key: 'tab-git' })
   await settle(e.calls)
   expect(gh(e.calls)).toBe(2)

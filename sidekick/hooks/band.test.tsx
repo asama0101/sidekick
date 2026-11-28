@@ -2,10 +2,9 @@ import { expect, test } from 'claude-code/testing'
 
 import {
   addTool,
-  barCells,
+  COMPACT_STEPS,
+  compactSteps,
   BRANCH_COLOR,
-  classifyCategory,
-  compactIn,
   formatDuration,
   formatRemaining,
   formatTokens,
@@ -13,8 +12,6 @@ import {
   modelColor,
   prettyModel,
   ICONS,
-  ICON_CELLS,
-  fitTail,
   EFFORT_COLORS,
   parseForkReply,
   removeTool,
@@ -53,73 +50,6 @@ test('formatRemaining: m, h m, d h; past or invalid is null', async () => {
   expect(formatRemaining('not a date', now)).toBe(null)
 })
 
-test('barCells: min 1 cell each, total equals width, rest is free', async () => {
-  const parts = [
-    { id: 'messages' as const, tokens: 800_000 },
-    { id: 'mcp' as const, tokens: 28_000 },
-    { id: 'systemTools' as const, tokens: 16_000 },
-    { id: 'systemPrompt' as const, tokens: 8_000 },
-    { id: 'memory' as const, tokens: 5_000 },
-    { id: 'skills' as const, tokens: 4_000 },
-  ]
-  const cells = barCells(parts, 58, 16)
-  const free = cells.find((c) => c.id === 'free')!.cells
-  const used = cells.filter((c) => c.id !== 'free')
-  expect(free).toBe(7)
-  expect(used.reduce((a, c) => a + c.cells, 0)).toBe(9)
-  expect(used.every((c) => c.cells >= 1)).toBe(true)
-  expect(cells.reduce((a, c) => a + c.cells, 0)).toBe(16)
-
-  const zero = barCells([{ id: 'messages', tokens: 0 }, { id: 'mcp', tokens: 10 }], 50, 10)
-  expect(zero.find((c) => c.id === 'messages')?.cells ?? 0).toBe(0)
-  expect(zero.reduce((a, c) => a + c.cells, 0)).toBe(10)
-
-  const none = barCells(parts, 0, 16)
-  expect(none.filter((c) => c.cells > 0)).toEqual([{ id: 'free', cells: 16 }])
-})
-
-test('barCells: never paints more cells than the usage, even with many small parts', async () => {
-  const parts = [
-    { id: 'messages' as const, tokens: 3_000 },
-    { id: 'mcp' as const, tokens: 28_000 },
-    { id: 'systemTools' as const, tokens: 16_000 },
-    { id: 'systemPrompt' as const, tokens: 8_000 },
-    { id: 'memory' as const, tokens: 5_000 },
-    { id: 'skills' as const, tokens: 4_000 },
-  ]
-  // 5% of 40 = 2 cells: the two largest parts only.
-  const low = barCells(parts, 5, 40)
-  expect(low.filter((c) => c.id !== 'free')).toEqual([
-    { id: 'mcp', cells: 1 },
-    { id: 'systemTools', cells: 1 },
-  ])
-  expect(low.reduce((a, c) => a + c.cells, 0)).toBe(40)
-
-  // Rounding up several small parts must not push the bar past the usage.
-  const rounded = barCells([{ id: 'messages', tokens: 50_757 }, { id: 'mcp', tokens: 85_008 }, { id: 'memory', tokens: 4_773 }, { id: 'skills', tokens: 46 }, { id: 'systemTools', tokens: 82_551 }, { id: 'systemPrompt', tokens: 29_456 }], 53, 15)
-  expect(rounded.filter((c) => c.id !== 'free').reduce((a, c) => a + c.cells, 0)).toBe(8)
-})
-
-test('classifyCategory follows kind and the exact names', async () => {
-  expect(classifyCategory({ name: 'Free space', kind: 'free' })).toBe('free')
-  expect(classifyCategory({ name: 'Autocompact buffer', kind: 'buffer' })).toBe('other')
-  expect(classifyCategory({ name: 'Skills', kind: 'deferred' })).toBe('other')
-  expect(classifyCategory({ name: 'Custom agents', kind: 'used' })).toBe('other')
-  expect(classifyCategory({ name: 'Messages', kind: 'used' })).toBe('messages')
-  expect(classifyCategory({ name: 'MCP tools', kind: 'used' })).toBe('mcp')
-  expect(classifyCategory({ name: 'System tools', kind: 'used' })).toBe('systemTools')
-  expect(classifyCategory({ name: 'System prompt', kind: 'used' })).toBe('systemPrompt')
-  expect(classifyCategory({ name: 'Memory files', kind: 'used' })).toBe('memory')
-  expect(classifyCategory({ name: 'Skills', kind: 'used' })).toBe('skills')
-})
-
-test('compactIn: tokens left before the threshold', async () => {
-  expect(compactIn(860_000, 900_000, true)).toBe(40_000)
-  expect(compactIn(860_000, 900_000, false)).toBe(null)
-  expect(compactIn(860_000, undefined, true)).toBe(null)
-  expect(compactIn(950_000, 900_000, true)).toBe(0)
-})
-
 test('limitRows keeps only five_hour and seven_day', async () => {
   const now = Date.parse('2026-11-07T00:00:00Z')
   expect(limitRows([], now)).toEqual([])
@@ -140,50 +70,50 @@ test('limitRows keeps only five_hour and seven_day', async () => {
 // ---- fork の返答の解析・実行状態・サブエージェント ----
 
 test('parseForkReply: reads a plain JSON reply', async () => {
-  expect(parseForkReply('{"goal":"A","reason":"R","steps":["x","y"]}', null)).toEqual({ goal: 'A', reason: 'R', steps: ['x', 'y'], recommended: null })
+  expect(parseForkReply('{"reason":"R","steps":["x","y"]}')).toEqual({ reason: 'R', steps: ['x', 'y'], recommended: null })
+})
+
+test('parseForkReply: ignores a goal key if one is still sent', async () => {
+  expect(parseForkReply('{"goal":"A","reason":"R","steps":["x"]}')).toEqual({ reason: 'R', steps: ['x'], recommended: null })
+  expect(parseForkReply('{"goal":5,"steps":["x"]}')).toMatchObject({ steps: ['x'] })
 })
 
 test('parseForkReply: recommended points at one step, counted in the steps that are kept', async () => {
-  expect(parseForkReply('{"goal":"A","steps":["x","y"],"recommended":1}', null).recommended).toBe(1)
+  expect(parseForkReply('{"steps":["x","y"],"recommended":1}').recommended).toBe(1)
   // 長すぎて捨てた案があっても、残した案の番号に直す。
   const long = 'あ'.repeat(41)
-  expect(parseForkReply(JSON.stringify({ goal: 'A', steps: [long, 'x', 'y'], recommended: 2 }), null)).toMatchObject({ steps: ['x', 'y'], recommended: 1 })
+  expect(parseForkReply(JSON.stringify({ steps: [long, 'x', 'y'], recommended: 2 }))).toMatchObject({ steps: ['x', 'y'], recommended: 1 })
   // 捨てた案を指すとき、範囲外、数でないとき、null のときは、推奨なし。
   for (const recommended of [0, 5, -1, 1.5, '1', null, undefined]) {
-    expect(parseForkReply(JSON.stringify({ goal: 'A', steps: [long, 'x'], recommended }), null).recommended).toBe(null)
+    expect(parseForkReply(JSON.stringify({ steps: [long, 'x'], recommended })).recommended).toBe(null)
   }
 })
 
 test('parseForkReply: takes JSON from the first { to the last }', async () => {
-  const r = parseForkReply('ok {"goal":"A","steps":[]} end', null)
-  expect(r.goal).toBe('A')
-  expect(r.steps).toEqual([])
+  const r = parseForkReply('ok {"steps":["x"]} end')
+  expect(r.steps).toEqual(['x'])
 })
 
-test('parseForkReply: broken JSON or a non-string goal falls back to prevGoal', async () => {
-  const want = { goal: '前', reason: '判断待ち', steps: [], recommended: null }
-  expect(parseForkReply('{"goal":', '前')).toEqual(want)
-  expect(parseForkReply('no json', '前')).toEqual(want)
-  expect(parseForkReply('{"goal":5,"steps":["x"]}', '前')).toEqual(want)
+test('parseForkReply: broken JSON falls back to 判断待ち with no steps', async () => {
+  const want = { reason: '判断待ち', steps: [], recommended: null }
+  expect(parseForkReply('{"steps":')).toEqual(want)
+  expect(parseForkReply('no json')).toEqual(want)
 })
 
 test('parseForkReply: length limits are exact, over-long values are dropped not cut', async () => {
   const s40 = 'あ'.repeat(40)
   const s41 = 'あ'.repeat(41)
-  const ok = parseForkReply(JSON.stringify({ goal: s40, reason: 'r'.repeat(30), steps: [s40, s41] }), null)
-  expect(ok).toEqual({ goal: s40, reason: 'r'.repeat(30), steps: [s40], recommended: null })
-  expect(parseForkReply(JSON.stringify({ goal: 'A', reason: 'r'.repeat(31), steps: [] }), null).reason).toBe('判断待ち')
-  const long = parseForkReply(JSON.stringify({ goal: s41, steps: ['x'] }), '前')
-  expect(long.goal).toBe('前')
-  expect(long.steps).toEqual(['x'])
+  const ok = parseForkReply(JSON.stringify({ reason: 'r'.repeat(30), steps: [s40, s41] }))
+  expect(ok).toEqual({ reason: 'r'.repeat(30), steps: [s40], recommended: null })
+  expect(parseForkReply(JSON.stringify({ reason: 'r'.repeat(31), steps: [] })).reason).toBe('判断待ち')
 })
 
 test('parseForkReply: keeps at most 4 steps', async () => {
-  expect(parseForkReply('{"goal":"A","steps":["1","2","3","4","5"]}', null).steps).toEqual(['1', '2', '3', '4'])
+  expect(parseForkReply('{"steps":["1","2","3","4","5"]}').steps).toEqual(['1', '2', '3', '4'])
 })
 
 test('parseForkReply: strips control codes and folds newlines in steps', async () => {
-  const r = parseForkReply(JSON.stringify({ goal: 'A', steps: ['\u001b[31mx\u001b[0m', 'a\u202eb', 'a\nb'] }), null)
+  const r = parseForkReply(JSON.stringify({ steps: ['\u001b[31mx\u001b[0m', 'a\u202eb', 'a\nb'] }))
   expect(r.steps).toEqual(['x', 'ab', 'a b'])
 })
 
@@ -209,21 +139,6 @@ test('stripControl: removes BOM, line/paragraph separators, soft hyphen and ALM'
   expect(stripControl('a\ufeffb\u2028c\u2029d\u00ade\u061cf')).toBe('abcdef')
 })
 
-test('fitTail keeps the tail of a long path, counting full-width characters as 2 cells, and starts it with …', async () => {
-  expect(fitTail('D:/p', 20)).toBe('D:/p')
-  expect(fitTail('D:/claude/local-repo/session-desk', 40)).toBe('D:/claude/local-repo/session-desk')
-  const cut = fitTail('D:/claude/local-repo/session-desk', 20)
-  expect(cut.startsWith('…')).toBe(true)
-  expect(cut.endsWith('session-desk')).toBe(true)
-  expect([...cut].length).toBeLessThanOrEqual(20)
-  // 全角は 2 桁。10 桁なら、全角は 4 文字までと … 
-  const jp = fitTail('D:/資料/設計書/第一版', 10)
-  expect(jp.startsWith('…')).toBe(true)
-  expect(jp.endsWith('第一版')).toBe(true)
-  const cells = [...jp].reduce((sum, ch) => sum + ((ch.codePointAt(0) ?? 0) > 0x2e80 ? 2 : 1), 0)
-  expect(cells).toBeLessThanOrEqual(10)
-})
-
 test('EFFORT_COLORS: low grey, medium plain, high cyan, xhigh and max purple', async () => {
   expect(EFFORT_COLORS.medium).toBe(null)
   expect(EFFORT_COLORS.high).toBe(BRANCH_COLOR)
@@ -240,7 +155,6 @@ test('ICONS: every icon is one emoji that terminals draw 2 cells wide (no text-o
     const point = icon.codePointAt(0) as number
     expect(point >= 0x1f000 || point === 0x23f3 || point === 0x26a1).toBe(true)
   }
-  expect(ICON_CELLS).toBe(3)
 })
 
 test('prettyModel turns a model id into the name people read; unknown forms stay as they are', async () => {
@@ -255,4 +169,12 @@ test('prettyModel turns a model id into the name people read; unknown forms stay
   expect(prettyModel('Opus 5.5')).toBe('Opus 5.5')
   expect(prettyModel('gpt-x')).toBe('gpt-x')
   expect(prettyModel('')).toBe('')
+})
+
+test('compactSteps: nothing under 80%, or with no usage; 80% and over offers /compact and the summary', async () => {
+  expect(compactSteps(null)).toEqual([])
+  expect(compactSteps(0)).toEqual([])
+  expect(compactSteps(79)).toEqual([])
+  expect(compactSteps(80)).toEqual(['/compact を実行', '要約して続ける'])
+  expect(compactSteps(100)).toEqual(COMPACT_STEPS)
 })

@@ -78,3 +78,39 @@ export function moveQuick(list: readonly string[], index: number, delta: number)
 
   return next
 }
+
+// ---- 定型文の /コマンド ----
+
+// `/` で始まる文を、コマンド名と引数に分ける。`/` の直後が空白のとき、先頭が `/` でないときは null。
+export function parseSlash(text: string): { command: string; args: string } | null {
+  const match = /^\/(\S+)(?:\s+([\s\S]*))?$/.exec(text)
+  if (match === null) {
+    return null
+  }
+
+  return { command: match[1] as string, args: (match[2] ?? '').trim() }
+}
+
+const CLEAR_WINDOW_MS = 3000
+
+// `/clear` の 2 度押し。同じ key を、1 回目から 3 秒以内にもう一度押すと 'run'。ほかの key・3 秒超・reset のあとは、'armed'（1 回目）。
+export function createClearGuard(now: () => number): { press(key: string): 'armed' | 'run'; reset(): void } {
+  let armed: { key: string; at: number } | null = null
+
+  return {
+    press(key) {
+      const at = now()
+      if (armed !== null && armed.key === key && at - armed.at <= CLEAR_WINDOW_MS) {
+        armed = null
+
+        return 'run'
+      }
+      armed = { key, at }
+
+      return 'armed'
+    },
+    reset() {
+      armed = null
+    },
+  }
+}

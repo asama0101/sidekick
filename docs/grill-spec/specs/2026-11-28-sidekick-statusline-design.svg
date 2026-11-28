@@ -1,0 +1,167 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 1820" font-family="Segoe UI, Yu Gothic UI, sans-serif">
+<title>設計図（statusline・パネル上部・プロンプトタブ）</title>
+<style>
+:root{--bg:#f3f6f5;--text:#12201d;--muted:#526561;--line:#b4c2be;--sel:#0e6657;--selweak:#d2ebe5;--term:#18211f;--termtext:#e3efec;--warn:#a65500;--ok:#4fd1b8}
+.h{font-size:15px;font-weight:700;fill:var(--text)}
+.n{font-size:12px;fill:var(--muted)}
+.t{font-size:13px;fill:var(--termtext);font-family:Consolas,monospace}
+.d{font-size:13px;fill:#93aaa5;font-family:Consolas,monospace}
+.g{font-size:13px;fill:#4fd1b8;font-family:Consolas,monospace}
+.y{font-size:13px;fill:#f0a04b;font-family:Consolas,monospace}
+.b{font-size:13px;fill:#12201d}
+.tab{fill:#ffffff;stroke:#b4c2be}
+.tabon{fill:#d2ebe5;stroke:#0e6657;stroke-width:1.5}
+.tt{font-size:12px;fill:#12201d}
+.btn{fill:#d2ebe5;stroke:#0e6657;stroke-width:1.2}
+.bt{font-size:12px;fill:#0e6657;font-weight:700}
+.rec{font-size:11px;fill:#ffffff;font-weight:700}
+.now{fill:#fff4e0;stroke:#a65500;stroke-width:1.2}
+.nowt{font-size:12px;fill:#a65500;font-weight:700}
+.sug{fill:#ffffff;stroke:#0e6657;stroke-width:1.2}
+.s{font-size:13px;font-weight:700;fill:#0e6657}
+.lk{font-size:12px;fill:#0e6657}
+.inp{fill:#ffffff;stroke:#b4c2be}
+</style>
+<g transform="translate(0 0)">
+<rect width="900" height="640" fill="#d9e1de"/>
+<g transform="translate(20 20)">
+<rect width="860" height="190" rx="8" fill="var(--bg)" stroke="var(--sel)" stroke-width="2"/>
+<text x="16" y="28" class="h">A mod の StatusLine フック（推奨）</text>
+<text x="16" y="48" class="n">sidekick プラグインが、プロンプト下の statusline 行を直接描く。色・バー・リンクが使える。</text>
+<rect x="16" y="62" width="828" height="112" rx="4" fill="var(--term)"/>
+<text x="28" y="86" class="t">&gt; 次の指示を入力…</text>
+<line x1="28" y1="98" x2="832" y2="98" stroke="#2c3b38"/>
+<text x="28" y="120" class="d">…\local-repo\sidekick  🌿 main  未 commit 0</text>
+<text x="28" y="142" class="g">📊 ███████░░░░░░░░ 58%</text><text x="200" y="142" class="t">116k/200k</text>
+<text x="290" y="142" class="d">Sonnet 5.5 / high</text>
+<text x="450" y="142" class="y">⏳ 5h 41%</text><text x="540" y="142" class="g">📅 7d 22%</text>
+</g>
+<g transform="translate(20 230)">
+<rect width="860" height="190" rx="8" fill="var(--bg)" stroke="var(--line)" stroke-width="1.5"/>
+<text x="16" y="28" class="h">B settings.json の statusLine コマンド</text>
+<text x="16" y="48" class="n">別スクリプトの出力を表示する。見た目は同じでも、計算・設定・配布が sidekick と別になる。</text>
+<rect x="16" y="62" width="828" height="112" rx="4" fill="var(--term)"/>
+<text x="28" y="86" class="t">&gt; 次の指示を入力…</text>
+<line x1="28" y1="98" x2="832" y2="98" stroke="#2c3b38"/>
+<text x="28" y="120" class="d">sidekick  main*  58%  Sonnet 5.5  5h 41%  7d 22%</text>
+<text x="28" y="146" class="y">※ 色・バーは ANSI 出力の範囲。git/コンテキストの計算はスクリプトで再実装</text>
+</g>
+<g transform="translate(20 440)">
+<rect width="860" height="170" rx="8" fill="var(--bg)" stroke="var(--line)" stroke-width="1.5"/>
+<text x="16" y="28" class="h">C 両方（mod を本体、コマンドも残す）</text>
+<text x="16" y="48" class="n">同じ情報が二重に出る、または二重に保守する。頼まれていない柔軟性になる。</text>
+<rect x="16" y="62" width="828" height="92" rx="4" fill="var(--term)"/>
+<text x="28" y="86" class="d">（コマンド側の行）sidekick  main*  58%  Sonnet 5.5</text>
+<text x="28" y="112" class="d">（mod 側の行）　　…\sidekick 🌿 main  📊 58%  Sonnet 5.5 / high</text>
+<text x="28" y="138" class="y">※ 重複表示になりやすい</text>
+</g>
+</g>
+<g transform="translate(0 650)">
+<rect width="900" height="600" fill="#d9e1de"/>
+<g transform="translate(20 20)">
+<rect width="270" height="560" rx="8" fill="#f3f6f5" stroke="#0e6657" stroke-width="2"/>
+<rect x="14" y="-10" width="46" height="18" rx="9" fill="#0e6657"/><text x="20" y="3" class="rec">推奨</text>
+<text x="12" y="30" class="h">A 上部に「いま」の欄</text>
+<rect x="12" y="42" width="246" height="84" rx="5" class="now"/>
+<text x="20" y="60" class="nowt">いま（動いている間だけ出る）</text>
+<text x="20" y="80" class="b">⚡ Explore  2m10s</text>
+<rect x="176" y="66" width="72" height="24" rx="4" class="btn"/><text x="188" y="82" class="bt">■ 止める</text>
+<text x="20" y="104" class="b">⚠ 14:02 Bash 拒否</text>
+<rect x="150" y="92" width="98" height="24" rx="4" class="btn"/><text x="158" y="108" class="bt">原因を調べて</text>
+<rect x="12" y="138" width="56" height="24" rx="4" class="tabon"/><text x="18" y="154" class="tt">定型文</text>
+<rect x="72" y="138" width="44" height="24" rx="4" class="tab"/><text x="78" y="154" class="tt">履歴</text>
+<rect x="120" y="138" width="40" height="24" rx="4" class="tab"/><text x="126" y="154" class="tt">Git</text>
+<text x="12" y="186" class="b">残りのタスクを教えて</text>
+<text x="12" y="206" class="n">G ツール使用回数は、履歴タブの末尾に置く</text>
+<rect x="12" y="460" width="246" height="84" rx="5" class="sug"/>
+<text x="20" y="480" class="h">💡 提案</text>
+<text x="20" y="502" class="b">1  /compact を実行</text><text x="20" y="522" class="b">2  要約して続ける</text>
+<text x="12" y="440" class="n">何も動いていないとき、「いま」は消える</text>
+</g>
+<g transform="translate(315 20)">
+<rect width="270" height="560" rx="8" fill="#f3f6f5" stroke="#b4c2be" stroke-width="1.5"/>
+<text x="12" y="30" class="h">B 上部は空け、タブ「状況」へ</text>
+<rect x="12" y="42" width="56" height="24" rx="4" class="tab"/><text x="18" y="58" class="tt">定型文</text>
+<rect x="72" y="42" width="44" height="24" rx="4" class="tab"/><text x="78" y="58" class="tt">履歴</text>
+<rect x="120" y="42" width="40" height="24" rx="4" class="tab"/><text x="126" y="58" class="tt">Git</text>
+<rect x="164" y="42" width="56" height="24" rx="4" class="tabon"/><text x="170" y="58" class="tt">状況</text>
+<text x="12" y="92" class="h">実行中</text><text x="12" y="112" class="b">⚡ Explore  2m10s</text>
+<text x="12" y="146" class="h">エラー・拒否</text><text x="12" y="166" class="b">14:02 Bash 拒否</text>
+<text x="12" y="200" class="h">ツール使用回数</text><text x="12" y="220" class="b">Read 24  Edit 11  Bash 9</text>
+<text x="12" y="440" class="n">別のタブを開いていると、B・E は見えない</text>
+<rect x="12" y="460" width="246" height="84" rx="5" class="sug"/>
+<text x="20" y="480" class="h">💡 提案</text>
+<text x="20" y="502" class="b">1  /compact を実行</text>
+</g>
+<g transform="translate(610 20)">
+<rect width="270" height="560" rx="8" fill="#f3f6f5" stroke="#b4c2be" stroke-width="1.5"/>
+<text x="12" y="30" class="h">C 上部に常に小さく並べる</text>
+<rect x="12" y="42" width="246" height="116" rx="5" class="now"/>
+<text x="20" y="60" class="nowt">状況（いつも出る）</text>
+<text x="20" y="80" class="b">実行中  なし</text>
+<text x="20" y="100" class="b">エラー  なし</text>
+<text x="20" y="120" class="b">使用回数  Read 24 Edit 11 Bash 9</text>
+<rect x="12" y="170" width="56" height="24" rx="4" class="tabon"/><text x="18" y="186" class="tt">定型文</text>
+<rect x="72" y="170" width="44" height="24" rx="4" class="tab"/><text x="78" y="186" class="tt">履歴</text>
+<rect x="120" y="170" width="40" height="24" rx="4" class="tab"/><text x="126" y="186" class="tt">Git</text>
+<text x="12" y="218" class="b">残りのタスクを教えて</text>
+<text x="12" y="440" class="n">動いていなくても場所を取り、一覧が狭くなる</text>
+<rect x="12" y="460" width="246" height="84" rx="5" class="sug"/>
+<text x="20" y="480" class="h">💡 提案</text>
+<text x="20" y="502" class="b">1  /compact を実行</text>
+</g>
+</g>
+<g transform="translate(0 1260)">
+<rect width="900" height="560" fill="#d9e1de"/>
+<g transform="translate(20 20)">
+<rect width="270" height="520" rx="8" fill="#f3f6f5" stroke="#b4c2be" stroke-width="1.5"/>
+<text x="12" y="28" class="h">A 縦に 2 つの節</text>
+<rect x="12" y="40" width="70" height="24" rx="4" class="tabon"/><text x="18" y="56" class="tt">プロンプト</text>
+<rect x="86" y="40" width="40" height="24" rx="4" class="tab"/><text x="92" y="56" class="tt">Git</text>
+<text x="12" y="88" class="s">定型文</text>
+<rect x="12" y="96" width="246" height="22" rx="3" class="inp"/><text x="18" y="112" class="n">新しい定型文を入力して Enter</text>
+<text x="12" y="138" class="b">残りのタスクを教えて</text>
+<text x="12" y="156" class="lk">▶ 送信  × 削除  ▲ ▼</text>
+<text x="12" y="180" class="b">テストを実行して</text>
+<text x="12" y="198" class="lk">▶ 送信  × 削除  ▲ ▼</text>
+<text x="12" y="232" class="s">最近送った文</text>
+<text x="12" y="252" class="b">3. ブランチを整理して</text>
+<text x="12" y="270" class="lk">▾ 全文  ＋ 定型文に追加</text>
+<text x="12" y="294" class="b">2. 差分を見せて</text>
+<text x="12" y="312" class="lk">▾ 全文  ＋ 定型文に追加</text>
+<text x="12" y="480" class="n">どちらも常に見える。縦に長い。</text>
+</g>
+<g transform="translate(315 20)">
+<rect width="270" height="520" rx="8" fill="#f3f6f5" stroke="#0e6657" stroke-width="2"/>
+<rect x="14" y="-10" width="46" height="18" rx="9" fill="#0e6657"/><text x="20" y="3" class="rec">推奨</text>
+<text x="12" y="28" class="h">B 履歴は折りたたむ</text>
+<rect x="12" y="40" width="70" height="24" rx="4" class="tabon"/><text x="18" y="56" class="tt">プロンプト</text>
+<rect x="86" y="40" width="40" height="24" rx="4" class="tab"/><text x="92" y="56" class="tt">Git</text>
+<text x="12" y="88" class="s">定型文</text>
+<rect x="12" y="96" width="246" height="22" rx="3" class="inp"/><text x="18" y="112" class="n">新しい定型文を入力して Enter</text>
+<text x="12" y="138" class="b">残りのタスクを教えて</text>
+<text x="12" y="156" class="lk">▶ 送信  × 削除  ▲ ▼</text>
+<text x="12" y="180" class="b">テストを実行して</text>
+<text x="12" y="198" class="lk">▶ 送信  × 削除  ▲ ▼</text>
+<text x="12" y="232" class="lk">▸ 最近送った文（3）</text>
+<text x="12" y="266" class="n">押すと、下に履歴が開く。</text>
+<text x="12" y="480" class="n">ふだんは短い。操作は今のまま。</text>
+</g>
+<g transform="translate(610 20)">
+<rect width="270" height="520" rx="8" fill="#f3f6f5" stroke="#b4c2be" stroke-width="1.5"/>
+<text x="12" y="28" class="h">C 1 つの一覧にする</text>
+<rect x="12" y="40" width="70" height="24" rx="4" class="tabon"/><text x="18" y="56" class="tt">プロンプト</text>
+<rect x="86" y="40" width="40" height="24" rx="4" class="tab"/><text x="92" y="56" class="tt">Git</text>
+<rect x="12" y="76" width="246" height="22" rx="3" class="inp"/><text x="18" y="92" class="n">新しい定型文を入力して Enter</text>
+<text x="12" y="122" class="b">★ 残りのタスクを教えて</text>
+<text x="12" y="140" class="lk">▶ 送信  × 削除  ▲ ▼</text>
+<text x="12" y="164" class="b">★ テストを実行して</text>
+<text x="12" y="182" class="lk">▶ 送信  × 削除  ▲ ▼</text>
+<text x="12" y="206" class="b">☆ ブランチを整理して</text>
+<text x="12" y="224" class="lk">▶ 送信  ★ 定型文にする</text>
+<text x="12" y="248" class="b">☆ 差分を見せて</text>
+<text x="12" y="266" class="lk">▶ 送信  ★ 定型文にする</text>
+<text x="12" y="480" class="n">最も簡潔だが、今の操作と保存の仕組みが変わる。</text>
+</g>
+</g>
+</svg>
