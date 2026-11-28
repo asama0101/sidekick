@@ -39,7 +39,6 @@ const band = atom(
     state: null as 'running' | 'stopped' | null,
     lastTurn: null as { durationMs: number; tokens: number } | null,
     stop: null as 'error' | 'refusal' | 'aborted' | null,
-    goal: null as string | null,
     reason: '',
     steps: [] as string[],
     recommended: null as number | null,
@@ -393,16 +392,15 @@ async function selectBranch($: any, desk: Desk, name: string) {
   }
 }
 
-// ターンの終わりに 1 回だけ fork を呼び、ゴール・理由・選択肢を帯に書く。今のターンの結果でなければ捨てる。
-// 失敗（未回答・例外・解けない JSON）では何も書かず、前回のゴールを残す。トーストは出さない。
+// ターンの終わりに 1 回だけ fork を呼び、理由・選択肢を帯に書く。今のターンの結果でなければ捨てる。
+// 失敗（未回答・例外・解けない JSON）では何も書かない。トーストは出さない。
 async function askFork($: any, turnId: string): Promise<void> {
   const id = ++forkGuard.seq
   forkGuard.id = id
   forkGuard.userSent = false
   try {
-    const prevGoal = (await read($, band)).goal
     // 費用を抑えるため、effort は low にする。
-    const req = { prompt: forkPrompt(prevGoal), effort: 'low' as const }
+    const req = { prompt: forkPrompt(), effort: 'low' as const }
     // 返らない fork で印が残らないように、30 秒で未回答として扱う（トーストは出さない）。
     const stop = new AbortController()
     let result: any
@@ -418,8 +416,8 @@ async function askFork($: any, turnId: string): Promise<void> {
     if (forkGuard.id === id && forkGuard.userSent) {
       return
     }
-    const got = parseForkReply(String(result.text ?? ''), prevGoal)
-    await update($, band, b => (b.turnId === turnId ? { ...b, goal: got.goal, reason: got.reason, steps: got.steps, recommended: got.recommended } : b))
+    const got = parseForkReply(String(result.text ?? ''))
+    await update($, band, b => (b.turnId === turnId ? { ...b, reason: got.reason, steps: got.steps, recommended: got.recommended } : b))
   } catch {
     // 選択肢が出ないだけ。
   } finally {
@@ -743,7 +741,6 @@ export const register: Register = on => {
     return (
       <Box flexDirection="column">
         {renderBand({ Box, Text, Button }, {
-          goal: b.goal,
           run: { state: b.state, tool: toolLabel(b.run), elapsedMs: b.state === 'running' && b.run.startedAt !== null ? Date.now() - b.run.startedAt : null },
           lastTurn: b.lastTurn,
           stop: b.stop,

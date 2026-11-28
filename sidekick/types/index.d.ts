@@ -15,7 +15,6 @@ declare module 'claude-code' {
         state: 'running' | 'stopped' | null
         lastTurn: { durationMs: number; tokens: number } | null
         stop: 'error' | 'refusal' | 'aborted' | null
-        goal: string | null
         reason: string
         steps: string[]
         recommended: number | null

@@ -10,7 +10,6 @@ const ui = { Box: 'Box', Text: 'Text', Button: 'Button' }
 type Node = { type: string; props: Record<string, unknown>; children: unknown[] }
 
 const BASE: BandArgs = {
-  goal: null,
   run: { state: null, tool: null, elapsedMs: null },
   lastTurn: null,
   stop: null,
@@ -53,9 +52,8 @@ const CTX = (percent: number) => ({
   ],
 })
 
-test('goal shows when set and nothing when null', async () => {
-  expect(texts({ goal: 'G' })).toContain('G')
-  expect(texts({ goal: null }).join('')).not.toContain('🎯 ゴール')
+test('the band has no goal row', async () => {
+  expect(texts().join('')).not.toContain('🎯 ゴール')
 })
 
 test('running shows the tool and elapsed as separate texts', async () => {
@@ -229,7 +227,7 @@ test('the branch name is bright cyan; the model is bold and coloured by family',
 
 test('the panel has no outer frame: it is headed Session + model; sections are split by thin rules, the suggestion by a double rule', async () => {
   const steps = { items: ['a', 'b'], reason: 'R', recommended: null }
-  const tree = draw({ model: 'Opus 5.5', goal: 'G', context: CTX(50), git: { branch: 'main', dirtyCount: 0 }, steps, between: { type: 'Text', props: {}, children: ['TABS'] } as any })
+  const tree = draw({ model: 'Opus 5.5', run: { state: 'stopped', tool: null, elapsedMs: null }, context: CTX(50), git: { branch: 'main', dirtyCount: 0 }, steps, between: { type: 'Text', props: {}, children: ['TABS'] } as any })
   expect(find(tree, n => n.props?.borderStyle !== undefined)).toHaveLength(0)
   expect(textsOf(tree).slice(0, 3)).toEqual(['Session', '🤖', 'Opus 5.5'])
   expect(find(tree, n => n.props?.key === 'sec-top')[0]!.props.marginTop).toBeUndefined()
@@ -248,7 +246,7 @@ test('the panel has no outer frame: it is headed Session + model; sections are s
 
 test('every rule has one blank row above and below it', async () => {
   const steps = { items: ['a'], reason: 'R', recommended: null }
-  const tree = draw({ model: 'Opus 5.5', goal: 'G', context: CTX(50), steps })
+  const tree = draw({ model: 'Opus 5.5', run: { state: 'stopped', tool: null, elapsedMs: null }, context: CTX(50), steps })
   const rules = find(tree, n => n.type === 'Box' && n.children.length === 1 && typeof (n.children[0] as Node).children?.[0] === 'string' && /^[─═]+$/.test((n.children[0] as Node).children[0] as string))
   expect(rules).toHaveLength(2)
   for (const r of rules) expect(r.props.marginY).toBe(1)
@@ -346,7 +344,6 @@ test('ESC sequences and bidi marks are stripped from every drawn string', async 
     for (const w of expected) expect(all.some(x => x.includes(w))).toBe(true)
   }
   const base = {
-    goal: bad('goal'),
     model: bad('model'),
     git: { branch: bad('branch'), dirtyCount: 1 },
     breakdown: {
@@ -355,7 +352,7 @@ test('ESC sequences and bidi marks are stripped from every drawn string', async 
     },
   }
   check(draw({ ...base, steps: { items: [bad('s0'), bad('s1')], reason: bad('reason'), recommended: 0 } } as any), [
-    'goal', 'model', 'branch', 'rowname', 'detailname', 'reason', 's0', 's1',
+    'model', 'branch', 'rowname', 'detailname', 'reason', 's0', 's1',
   ])
 })
 
@@ -365,7 +362,6 @@ test('every row of the band starts with its icon', async () => {
       model: 'Opus 5.5',
       effort: 'high',
       cwd: 'D:/p',
-      goal: 'G',
       run: { state: 'stopped', tool: null, elapsedMs: null },
       context: CTX(50),
       limits: [{ label: '5時間枠', percent: 32, remaining: null }, { label: '7日枠', percent: 10, remaining: null }],
@@ -373,7 +369,7 @@ test('every row of the band starts with its icon', async () => {
       steps: { items: ['a'], reason: 'R', recommended: null },
     }),
   )
-  for (const text of ['🤖', '📁 D:/p', '🎯 ゴール', '💤 停止中', '📊 コンテキスト', '⏳ 5時間枠', '📅 7日枠', '🌿 main', '💡 提案']) expect(t).toContain(text)
+  for (const text of ['🤖', '📁 D:/p', '💤 停止中', '📊 コンテキスト', '⏳ 5時間枠', '📅 7日枠', '🌿 main', '💡 提案']) expect(t).toContain(text)
   const running = textsOf(draw({ run: { state: 'running', tool: 'Bash', elapsedMs: 1000 } }))
   expect(running).toContain('⚡ 実行中 Bash')
 })

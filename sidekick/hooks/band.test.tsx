@@ -140,50 +140,50 @@ test('limitRows keeps only five_hour and seven_day', async () => {
 // ---- fork の返答の解析・実行状態・サブエージェント ----
 
 test('parseForkReply: reads a plain JSON reply', async () => {
-  expect(parseForkReply('{"goal":"A","reason":"R","steps":["x","y"]}', null)).toEqual({ goal: 'A', reason: 'R', steps: ['x', 'y'], recommended: null })
+  expect(parseForkReply('{"reason":"R","steps":["x","y"]}')).toEqual({ reason: 'R', steps: ['x', 'y'], recommended: null })
+})
+
+test('parseForkReply: ignores a goal key if one is still sent', async () => {
+  expect(parseForkReply('{"goal":"A","reason":"R","steps":["x"]}')).toEqual({ reason: 'R', steps: ['x'], recommended: null })
+  expect(parseForkReply('{"goal":5,"steps":["x"]}')).toMatchObject({ steps: ['x'] })
 })
 
 test('parseForkReply: recommended points at one step, counted in the steps that are kept', async () => {
-  expect(parseForkReply('{"goal":"A","steps":["x","y"],"recommended":1}', null).recommended).toBe(1)
+  expect(parseForkReply('{"steps":["x","y"],"recommended":1}').recommended).toBe(1)
   // 長すぎて捨てた案があっても、残した案の番号に直す。
   const long = 'あ'.repeat(41)
-  expect(parseForkReply(JSON.stringify({ goal: 'A', steps: [long, 'x', 'y'], recommended: 2 }), null)).toMatchObject({ steps: ['x', 'y'], recommended: 1 })
+  expect(parseForkReply(JSON.stringify({ steps: [long, 'x', 'y'], recommended: 2 }))).toMatchObject({ steps: ['x', 'y'], recommended: 1 })
   // 捨てた案を指すとき、範囲外、数でないとき、null のときは、推奨なし。
   for (const recommended of [0, 5, -1, 1.5, '1', null, undefined]) {
-    expect(parseForkReply(JSON.stringify({ goal: 'A', steps: [long, 'x'], recommended }), null).recommended).toBe(null)
+    expect(parseForkReply(JSON.stringify({ steps: [long, 'x'], recommended })).recommended).toBe(null)
   }
 })
 
 test('parseForkReply: takes JSON from the first { to the last }', async () => {
-  const r = parseForkReply('ok {"goal":"A","steps":[]} end', null)
-  expect(r.goal).toBe('A')
-  expect(r.steps).toEqual([])
+  const r = parseForkReply('ok {"steps":["x"]} end')
+  expect(r.steps).toEqual(['x'])
 })
 
-test('parseForkReply: broken JSON or a non-string goal falls back to prevGoal', async () => {
-  const want = { goal: '前', reason: '判断待ち', steps: [], recommended: null }
-  expect(parseForkReply('{"goal":', '前')).toEqual(want)
-  expect(parseForkReply('no json', '前')).toEqual(want)
-  expect(parseForkReply('{"goal":5,"steps":["x"]}', '前')).toEqual(want)
+test('parseForkReply: broken JSON falls back to 判断待ち with no steps', async () => {
+  const want = { reason: '判断待ち', steps: [], recommended: null }
+  expect(parseForkReply('{"steps":')).toEqual(want)
+  expect(parseForkReply('no json')).toEqual(want)
 })
 
 test('parseForkReply: length limits are exact, over-long values are dropped not cut', async () => {
   const s40 = 'あ'.repeat(40)
   const s41 = 'あ'.repeat(41)
-  const ok = parseForkReply(JSON.stringify({ goal: s40, reason: 'r'.repeat(30), steps: [s40, s41] }), null)
-  expect(ok).toEqual({ goal: s40, reason: 'r'.repeat(30), steps: [s40], recommended: null })
-  expect(parseForkReply(JSON.stringify({ goal: 'A', reason: 'r'.repeat(31), steps: [] }), null).reason).toBe('判断待ち')
-  const long = parseForkReply(JSON.stringify({ goal: s41, steps: ['x'] }), '前')
-  expect(long.goal).toBe('前')
-  expect(long.steps).toEqual(['x'])
+  const ok = parseForkReply(JSON.stringify({ reason: 'r'.repeat(30), steps: [s40, s41] }))
+  expect(ok).toEqual({ reason: 'r'.repeat(30), steps: [s40], recommended: null })
+  expect(parseForkReply(JSON.stringify({ reason: 'r'.repeat(31), steps: [] })).reason).toBe('判断待ち')
 })
 
 test('parseForkReply: keeps at most 4 steps', async () => {
-  expect(parseForkReply('{"goal":"A","steps":["1","2","3","4","5"]}', null).steps).toEqual(['1', '2', '3', '4'])
+  expect(parseForkReply('{"steps":["1","2","3","4","5"]}').steps).toEqual(['1', '2', '3', '4'])
 })
 
 test('parseForkReply: strips control codes and folds newlines in steps', async () => {
-  const r = parseForkReply(JSON.stringify({ goal: 'A', steps: ['\u001b[31mx\u001b[0m', 'a\u202eb', 'a\nb'] }), null)
+  const r = parseForkReply(JSON.stringify({ steps: ['\u001b[31mx\u001b[0m', 'a\u202eb', 'a\nb'] }))
   expect(r.steps).toEqual(['x', 'ab', 'a b'])
 })
 

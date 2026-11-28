@@ -6,7 +6,6 @@ import { stripControl } from './lib'
 type Ui = { Box: any; Text: any; Button: any }
 
 export type BandArgs = {
-  goal: string | null
   run: { state: 'running' | 'stopped' | null; tool: string | null; elapsedMs: number | null }
   lastTurn: { durationMs: number; tokens: number } | null
   stop: 'error' | 'refusal' | 'aborted' | null
@@ -230,19 +229,13 @@ export function renderBand(ui: Ui, a: BandArgs) {
   const width = Math.max(8, (a.columns ?? RULE_WIDTH + 2) - 2)
   const thin = <Text color={LINE_COLOR}>{'─'.repeat(width)}</Text>
   const double = <Text color={LINE_COLOR}>{'═'.repeat(width)}</Text>
-  const top = a.goal !== null || runLine !== null
+  const top = runLine !== null
   const foot = limits !== null
   const sections: [string, boolean, any][] = [
     [
       'top',
       top,
       <Box flexDirection="column">
-        {a.goal !== null && (
-          <Box gap={2} flexWrap="wrap">
-            <Text dimColor>{`${ICONS.goal} ゴール`}</Text>
-            <Text>{clean(a.goal)}</Text>
-          </Box>
-        )}
         {runLine}
       </Box>,
     ],

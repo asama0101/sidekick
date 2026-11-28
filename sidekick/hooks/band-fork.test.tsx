@@ -24,7 +24,7 @@ const settle = async () => {
 
 const USAGE = { input_tokens: 1, output_tokens: 1, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 }
 const reply = (obj: unknown) => ({ isAnswered: true, text: typeof obj === 'string' ? obj : JSON.stringify(obj), usage: USAGE })
-const GOOD = { goal: 'ログインを直す', reason: '案の選択待ち', steps: ['案 A で進めて', '案 B で進めて'] }
+const GOOD = { reason: '案の選択待ち', steps: ['案 A で進めて', '案 B で進めて'] }
 
 type Fork = { value?: any; throws?: boolean; hold?: boolean }
 
@@ -110,18 +110,17 @@ async function turn($: any, turnId = 't1') {
   await settle()
 }
 
-test('forkPrompt asks for JSON only, with the previous goal and the limits', async () => {
-  const p = forkPrompt('A')
-  expect(p).toContain('前回のゴール: A')
+test('forkPrompt asks for JSON only, with no goal, and the limits', async () => {
+  const p = forkPrompt()
   expect(p).toContain('JSON だけ')
-  expect(p).toContain('{"goal": "<1行、40字以内>", "reason": "<止まった理由、30字以内>", "steps": [...], "recommended": <番号または null>}')
+  expect(p).toContain('{"reason": "<止まった理由、30字以内>", "steps": [...], "recommended": <番号または null>}')
+  expect(p).not.toContain('goal')
+  expect(p).not.toContain('ゴール')
   expect(p).toContain('recommended は、steps のうち')
   expect(p).toContain('最大 4 個')
   expect(p).toContain('1 つ 40 字以内')
   expect(p).toContain('空配列')
   expect(p).toContain('返答にない新しい作業を足さない')
-  expect(p).toContain('そのまま返す')
-  expect(forkPrompt(null)).toContain('前回のゴール: なし')
 })
 
 test('turn.complete (answer) calls fork once with effort low, and does not wait for it', async ($, on) => {
@@ -149,30 +148,28 @@ test('no fork for a sub-agent turn, or for error / refusal / aborted', async ($,
   expect(s.requests.length).toBe(0)
 })
 
-test('a good reply draws the goal, the reason under 提案, and the steps', async ($, on) => {
+test('a good reply draws the reason under 提案 and the steps, and no goal', async ($, on) => {
   engine(on)
   await start($)
   const ui = await mount($)
   await turn($)
   const t = await draw(ui)
-  expect(t).toContain('🎯 ゴール')
-  expect(t).toContain('ログインを直す')
+  expect(t).not.toContain('🎯 ゴール')
   expect(t).toContain('💡 提案')
   expect(t).toContain('案の選択待ち')
   expect(await labels(ui)).toEqual(expect.arrayContaining(['案 A で進めて', '案 B で進めて']))
   await ui.unmount()
 })
 
-test('broken JSON, isAnswered false, or a throw: no steps, the previous goal stays, no toast', async ($, on) => {
+test('broken JSON, isAnswered false, or a throw: no steps, no toast', async ($, on) => {
   const s = engine(on)
   await start($)
   const ui = await mount($)
   await turn($, 't1')
-  s.forks.push({ value: reply('{"goal": "新しい') }, { value: { isAnswered: false, reason: 'api-error' } }, { throws: true })
+  s.forks.push({ value: reply('{"steps": ["新しい') }, { value: { isAnswered: false, reason: 'api-error' } }, { throws: true })
   for (const id of ['t2', 't3', 't4']) {
     await turn($, id)
     const t = await draw(ui)
-    expect(t).toContain('ログインを直す')
     expect(t).not.toContain('💡 提案')
     expect(await labels(ui)).not.toContain('案 A で進めて')
   }
@@ -181,20 +178,15 @@ test('broken JSON, isAnswered false, or a throw: no steps, the previous goal sta
   await ui.unmount()
 })
 
-test('a number goal gives no steps; a 41-character goal keeps the previous goal but shows the steps', async ($, on) => {
+test('a goal key in the reply is ignored: the steps still show', async ($, on) => {
   const s = engine(on)
   await start($)
   const ui = await mount($)
   await turn($, 't1')
   s.forks.push({ value: reply({ goal: 5, reason: 'r', steps: ['数値のとき'] }) })
   await turn($, 't2')
-  expect(await labels(ui)).not.toContain('数値のとき')
-  expect(await draw(ui)).toContain('ログインを直す')
-  s.forks.push({ value: reply({ goal: 'あ'.repeat(41), reason: 'r', steps: ['長いとき'] }) })
-  await turn($, 't3')
-  expect(await draw(ui)).toContain('ログインを直す')
-  expect(await draw(ui)).not.toContain('あ'.repeat(41))
-  expect(await labels(ui)).toContain('長いとき')
+  expect(await labels(ui)).toContain('数値のとき')
+  expect(await draw(ui)).not.toContain('🎯 ゴール')
   await ui.unmount()
 })
 
@@ -297,7 +289,7 @@ test('a rejected submit shows a toast and brings the steps back', async ($, on) 
 
 test('a step with a risky word is sent at once, with no second press', async ($, on) => {
   const s = engine(on)
-  s.forks.push({ value: reply({ goal: 'g', reason: 'r', steps: ['ブランチを削除する'] }) })
+  s.forks.push({ value: reply({ reason: 'r', steps: ['ブランチを削除する'] }) })
   await start($)
   const ui = await mount($)
   await turn($, 't1')
@@ -311,7 +303,7 @@ test('a step with a risky word is sent at once, with no second press', async ($,
 
 test('the recommended step is marked (推奨), and the mark goes with the step', async ($, on) => {
   const s = engine(on)
-  s.forks.push({ value: reply({ goal: 'g', reason: 'r', steps: ['案 A で進めて', '案 B で進めて'], recommended: 1 }) })
+  s.forks.push({ value: reply({ reason: 'r', steps: ['案 A で進めて', '案 B で進めて'], recommended: 1 }) })
   await start($)
   const ui = await mount($)
   await turn($, 't1')
