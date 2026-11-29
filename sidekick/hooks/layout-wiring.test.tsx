@@ -138,18 +138,20 @@ test('a running subagent shows its type and disappears when its turn completes',
   await ui.unmount()
 })
 
-test('the tabs sit inside the last frame: the open tab is a yellow band, the other a teal [bracketed] button', async ($, on) => {
+test('the tabs sit inside the last frame: the open tab is a dark teal band with yellow text, the other a teal [bracketed] button', async ($, on) => {
   engine(on, { quick: ['普通の文'], cmdSeeded: true })
   await start($)
   const ui = await mount($)
   const open = JSON.stringify(await ui.find({ key: 'tab-quick' }))
-  expect(open).toContain('"backgroundColor":"#f4c95d"')
-  expect(open).toContain('"color":"#12201d"')
+  // 暗い青緑の帯に、黄色の太字（明るい黄色の帯は、まぶしいため使わない）。
+  expect(open).toContain('"backgroundColor":"#2f4d47"')
+  expect(open).toContain('"color":"#f4c95d"')
+  expect(open).not.toContain('"backgroundColor":"#f4c95d"')
   const other = JSON.stringify(await ui.find({ key: 'tab-git' }))
   expect(other).toContain('"color":"#4fd1b8"')
   expect(other).toContain('[🔀 Git]')
   await ui.press({ key: 'tab-git' })
-  expect(JSON.stringify(await ui.find({ key: 'tab-git' }))).toContain('"backgroundColor":"#f4c95d"')
+  expect(JSON.stringify(await ui.find({ key: 'tab-git' }))).toContain('"backgroundColor":"#2f4d47"')
   expect(JSON.stringify(await ui.find({ key: 'tab-quick' }))).toContain('[💬 プロンプト]')
   await ui.unmount()
 })
