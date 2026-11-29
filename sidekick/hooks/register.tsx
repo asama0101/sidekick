@@ -1,7 +1,7 @@
 import { atom, read, update } from 'claude-code'
 import type { Register } from 'claude-code'
 import type { Tab } from '../types'
-import { addTool, BRANCH_COLOR, compactSteps, ICONS, forkPrompt, limitRows, parseForkReply, removeTool, startTurn, SUMMARY_PROMPT, toolLabel } from './band'
+import { addTool, compactSteps, ICONS, forkPrompt, limitRows, parseForkReply, removeTool, startTurn, SUMMARY_PROMPT, toolLabel } from './band'
 import { renderSteps } from './band-view'
 import { renderNow } from './now-view'
 import type { StopKind } from './now-view'
@@ -14,7 +14,8 @@ import type { Run, Snapshot } from './git'
 import { renderHistoryTab } from './history-view'
 import { DEFAULT_QUICK, addQuick, createClearGuard, moveQuickInGroup, addSkip, parseQuick, parseSkips, parseSlash, removeQuick, splitPhrases } from './lib'
 import { renderCommandRow, renderPhraseList, renderPromptTab } from './quick-view'
-import { headingHead, headingTail } from './section'
+import { renderFrame } from './frame'
+import { bracket, COLORS } from './theme'
 import { around, createRefresher, ghDelayMs, wantsGh } from './refresh'
 import { renderStatusLine } from './statusline'
 
@@ -828,24 +829,26 @@ export const register: Register = on => {
           onMove: (text, delta) => void saveQuick($, list => moveQuickInGroup(list, text, delta)).catch(() => {}),
           onToggleMore: () => toggleMore('quick'),
         })}
-        <Box flexDirection="column" gap={1}>
-          <Box gap={1}>
-            {headingHead({ Text })}
-            {TABS.map(item =>
-              current === item.id ? (
-                <Button key={`tab-${item.id}`} plain label={`▸ ${item.label}`} onPress={() => selectTab($, desk, item.id)}>
-                  <Text bold underline color={BRANCH_COLOR}>{`${TAB_ICON[item.id]} ${item.label}`}</Text>
-                </Button>
-              ) : (
-                <Button key={`tab-${item.id}`} plain dimColor label={item.label} onPress={() => selectTab($, desk, item.id)}>
-                  <Text dimColor>{`${TAB_ICON[item.id]} ${item.label}`}</Text>
-                </Button>
-              ),
-            )}
-            {headingTail({ Text })}
-          </Box>
-          {body}
-        </Box>
+        {renderFrame({ Box, Text }, {
+          children: (
+            <Box flexDirection="column" gap={1}>
+              <Box gap={1}>
+                {TABS.map(item =>
+                  current === item.id ? (
+                    <Button key={`tab-${item.id}`} plain label={`▸ ${item.label}`} onPress={() => selectTab($, desk, item.id)}>
+                      <Text bold backgroundColor={COLORS.head} color={COLORS.ink}>{` ▸ ${TAB_ICON[item.id]} ${item.label} `}</Text>
+                    </Button>
+                  ) : (
+                    <Button key={`tab-${item.id}`} plain label={item.label} onPress={() => selectTab($, desk, item.id)}>
+                      <Text color={COLORS.button}>{bracket(`${TAB_ICON[item.id]} ${item.label}`)}</Text>
+                    </Button>
+                  ),
+                )}
+              </Box>
+              {body}
+            </Box>
+          ),
+        })}
       </Box>
     )
   })

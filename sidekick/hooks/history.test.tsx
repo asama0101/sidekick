@@ -152,24 +152,23 @@ test('each tab name carries its icon, the selected and the others', async ($, on
   await ui.unmount()
 })
 
-test('the panel opens on プロンプト; the selected tab is marked with ▸ and drawn normally, the other is dim', async ($, on) => {
+test('the panel opens on プロンプト; the open tab is a yellow band marked with ▸, the other a teal bracketed button', async ($, on) => {
   fakeEngine(on)
   const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
   const tab = async (key: string) => JSON.stringify(await ui.find({ key }))
   expect(await tab('tab-quick')).toContain('"label":"▸ プロンプト"')
-  expect(await tab('tab-quick')).not.toContain('"dimColor":true')
-  // 選択中のタブは、水色の太字に下線。選んでいないタブは、薄い字。
-  expect(await tab('tab-quick')).toContain('"color":"#4fd6e0"')
+  expect(await tab('tab-quick')).toContain('"backgroundColor":"#f4c95d"')
   expect(await tab('tab-quick')).toContain('"bold":true')
-  expect(await tab('tab-quick')).toContain('"underline":true')
   expect(await tab('tab-git')).toContain('"label":"Git"')
-  expect(await tab('tab-git')).toContain('"dimColor":true')
+  expect(await tab('tab-git')).toContain('"color":"#4fd1b8"')
+  expect(await tab('tab-git')).not.toContain('backgroundColor')
   expect(await ui.find({ key: 'tab-history' })).toBeUndefined()
   await ui.press({ key: 'tab-git' })
   expect(await tab('tab-git')).toContain('"label":"▸ Git"')
-  expect(await tab('tab-git')).not.toContain('"dimColor":true')
+  expect(await tab('tab-git')).toContain('"backgroundColor":"#f4c95d"')
   expect(await tab('tab-quick')).toContain('"label":"プロンプト"')
-  expect(await tab('tab-quick')).toContain('"dimColor":true')
+  expect(await tab('tab-quick')).toContain('"color":"#4fd1b8"')
+  expect(await tab('tab-quick')).not.toContain('backgroundColor')
   await ui.unmount()
 })
 

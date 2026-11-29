@@ -137,3 +137,66 @@ test('a running subagent shows its type and disappears when its turn completes',
   expect(textsOf(await ui.drawn()).join(' ')).not.toContain('サブエージェント')
   await ui.unmount()
 })
+
+test('the tabs sit inside the last frame: the open tab is a yellow band, the other a teal [bracketed] button', async ($, on) => {
+  engine(on, { quick: ['普通の文'], cmdSeeded: true })
+  await start($)
+  const ui = await mount($)
+  const open = JSON.stringify(await ui.find({ key: 'tab-quick' }))
+  expect(open).toContain('"backgroundColor":"#f4c95d"')
+  expect(open).toContain('"color":"#12201d"')
+  const other = JSON.stringify(await ui.find({ key: 'tab-git' }))
+  expect(other).toContain('"color":"#4fd1b8"')
+  expect(other).toContain('[🔀 Git]')
+  await ui.press({ key: 'tab-git' })
+  expect(JSON.stringify(await ui.find({ key: 'tab-git' }))).toContain('"backgroundColor":"#f4c95d"')
+  expect(JSON.stringify(await ui.find({ key: 'tab-quick' }))).toContain('[💬 プロンプト]')
+  await ui.unmount()
+})
+
+test('no line of the pane is a ━ rule any more', async ($, on) => {
+  engine(on, { quick: ['/compact', '普通の文'], cmdSeeded: true })
+  await start($)
+  const ui = await mount($)
+  await $.turn.start({ text: 'hi', turnId: 't1' })
+  await $.turn.complete(done())
+  await settle()
+  expect(textsOf(await ui.drawn()).some(x => x.includes('━'))).toBe(false)
+  await ui.unmount()
+})
+
+test('the pane draws in a very narrow terminal (20 columns) without failing', async ($, on) => {
+  engine(on, { quick: ['/compact', '普通の文'], cmdSeeded: true })
+  await start($)
+  const ui = await $.ui.mount({ ...PANE, props: { ...PANE.props, bodyColumns: 20 }, surface: 'terminal' })
+  await $.turn.start({ text: 'hi', turnId: 't1' })
+  await $.turn.complete(done())
+  await settle()
+  expect(textsOf(await ui.drawn()).length).toBeGreaterThan(0)
+  await ui.unmount()
+})
+
+test('five framed boxes run top to bottom: the top one, commands, 提案, 定型文, the tabs', async ($, on) => {
+  engine(on, { quick: ['/compact', '普通の文'], cmdSeeded: true })
+  await start($)
+  const ui = await mount($)
+  await $.turn.start({ text: 'hi', turnId: 't1' })
+  await $.turn.complete(done())
+  await settle()
+  const tree = await ui.drawn()
+  const frames: any[] = []
+  const walk = (n: any) => {
+    if (typeof n !== 'object' || n === null) return
+    if (n.props?.borderStyle === 'round') frames.push(n)
+    for (const c of n.children ?? []) walk(c)
+  }
+  walk(tree)
+  expect(frames).toHaveLength(5)
+  const heading = (f: any) => textsOf(f)[0]
+  expect(heading(frames[0])?.startsWith('💤 停止中')).toBe(true)
+  expect(heading(frames[1])).toBe('コマンド')
+  expect(heading(frames[2])).toBe('💡 提案')
+  expect(heading(frames[3])).toBe('定型文')
+  expect(JSON.stringify(frames[4])).toContain('tab-quick')
+  await ui.unmount()
+})
