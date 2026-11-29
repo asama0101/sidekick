@@ -597,7 +597,16 @@ export const register: Register = on => {
     }
     if (e.agentId !== undefined) {
       const agentId = e.agentId
-      const label = spawnLabels.shift() ?? 'サブエージェント'
+      // 種類名は、$.agent.list() の id から引く。引けないときだけ、agent.spawn で見た順に使う。
+      const listed = await $.agent.list().then(
+        list => list.find(a => a.id === agentId)?.type,
+        () => undefined,
+      )
+      if (listed !== undefined) {
+        const seen = spawnLabels.indexOf(listed)
+        if (seen >= 0) spawnLabels.splice(seen, 1)
+      }
+      const label = listed ?? spawnLabels.shift() ?? 'サブエージェント'
       await update($, band, b => (b.agents.some(a => a.id === agentId) ? b : { ...b, agents: [...b.agents, { id: agentId, label, startedAt: Date.now() }] })).catch(() => {})
     }
     if (e.agentId === undefined) {
