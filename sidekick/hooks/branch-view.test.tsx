@@ -526,6 +526,7 @@ test('next button: the current branch gets a button on its 今 row; pressing it 
   await start($)
   const ui = await open($, e.calls)
   expect(JSON.stringify(await ui.find({ key: 'git-next' }))).toContain('▶ push する')
+  expect(JSON.stringify(await ui.find({ key: 'git-next' }))).toContain('[▶ push する]')
   await ui.press({ key: 'git-next' })
   await ui.press({ key: 'git-next' })
   await flush()
@@ -597,6 +598,8 @@ test('release: on the default branch with commits after the latest tag, the choi
   expect(await texts(ui)).toContain('リリース  v1.2.0 以降 3 件が、まだリリースされていません')
   expect(JSON.stringify(await ui.find({ key: 'git-release' }))).toContain('▶ リリースする')
   expect(await ui.find({ key: 'git-release-skip' })).toBeDefined()
+  // 押せるボタンなので、灰色（押せない・補足）でなく青緑。
+  expect(JSON.stringify(await ui.find({ key: 'git-release-skip' }))).toContain('"color":"#4fd1b8"')
   await ui.press({ key: 'git-release' })
   await ui.press({ key: 'git-release' })
   await flush()

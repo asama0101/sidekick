@@ -18,6 +18,7 @@ declare module 'claude-code' {
         recommended: number | null
         turnId: string | null
         lastTool: string | null
+        lastTurn: { durationMs: number; tokens: number } | null
         agents: { id: string; label: string; startedAt: number }[]
         lastError: { tool: string; kind: 'error' | 'refusal' } | null
       }

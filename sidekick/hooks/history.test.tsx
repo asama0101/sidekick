@@ -104,15 +104,15 @@ test('the prompt is plain text; actions are borderless words on the next line, w
   // 文は Button の label に入れない。操作は、枠のない（plain）短い言葉。
   expect(json).not.toContain('"label":"1. ')
   expect(json).toContain('"label":"＋ 定型文に追加"')
-  for (const key of ['history-1', 'history-add-1']) {
+  for (const [key, colour] of [['history-1', '#4fd1b8'], ['history-add-1', '#4fd1b8']] as const) {
     const button = JSON.stringify(await ui.find({ key }))
     expect(button).toContain('"plain":true')
     expect(button).not.toContain('"variant"')
-    // 操作は、記号も言葉もアクセント色（1 つの Text にまとめる）。
-    expect(button).toContain('"color":"suggestion"')
+    // 操作は、角かっこで囲んだ 1 つの Text（どちらも押せるボタンなので、青緑）。
+    expect(button).toContain(`"color":"${colour}"`)
   }
-  expect(JSON.stringify(await ui.find({ key: 'history-1' }))).toContain('"children":["▾ 全文"]')
-  expect(JSON.stringify(await ui.find({ key: 'history-add-1' }))).toContain('"children":["＋ 定型文に追加"]')
+  expect(JSON.stringify(await ui.find({ key: 'history-1' }))).toContain('"children":["[▾ 全文]"]')
+  expect(JSON.stringify(await ui.find({ key: 'history-add-1' }))).toContain('"children":["[＋ 定型文に追加]"]')
   // 2 つの操作は同じ段にあり、その段に文は入っていない。
   const actions = parentOf(tree, 'history-1')
   expect(parentOf(tree, 'history-add-1')).toBe(actions)
@@ -152,24 +152,23 @@ test('each tab name carries its icon, the selected and the others', async ($, on
   await ui.unmount()
 })
 
-test('the panel opens on プロンプト; the selected tab is marked with ▸ and drawn normally, the other is dim', async ($, on) => {
+test('the panel opens on プロンプト; the open tab is a yellow band marked with ▸, the other a teal bracketed button', async ($, on) => {
   fakeEngine(on)
   const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
   const tab = async (key: string) => JSON.stringify(await ui.find({ key }))
   expect(await tab('tab-quick')).toContain('"label":"▸ プロンプト"')
-  expect(await tab('tab-quick')).not.toContain('"dimColor":true')
-  // 選択中のタブは、水色の太字に下線。選んでいないタブは、薄い字。
-  expect(await tab('tab-quick')).toContain('"color":"#4fd6e0"')
+  expect(await tab('tab-quick')).toContain('"backgroundColor":"#f4c95d"')
   expect(await tab('tab-quick')).toContain('"bold":true')
-  expect(await tab('tab-quick')).toContain('"underline":true')
   expect(await tab('tab-git')).toContain('"label":"Git"')
-  expect(await tab('tab-git')).toContain('"dimColor":true')
+  expect(await tab('tab-git')).toContain('"color":"#4fd1b8"')
+  expect(await tab('tab-git')).not.toContain('backgroundColor')
   expect(await ui.find({ key: 'tab-history' })).toBeUndefined()
   await ui.press({ key: 'tab-git' })
   expect(await tab('tab-git')).toContain('"label":"▸ Git"')
-  expect(await tab('tab-git')).not.toContain('"dimColor":true')
+  expect(await tab('tab-git')).toContain('"backgroundColor":"#f4c95d"')
   expect(await tab('tab-quick')).toContain('"label":"プロンプト"')
-  expect(await tab('tab-quick')).toContain('"dimColor":true')
+  expect(await tab('tab-quick')).toContain('"color":"#4fd1b8"')
+  expect(await tab('tab-quick')).not.toContain('backgroundColor')
   await ui.unmount()
 })
 

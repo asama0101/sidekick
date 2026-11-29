@@ -75,3 +75,25 @@ export function parentOf(tree: unknown, key: string): Node | undefined {
 
   return undefined
 }
+
+// 描画された木から、各 Button の見た目（Button の中の Text の文字を連結したもの）を、描かれた順に集める。
+export function buttonFaces(tree: unknown): string[] {
+  const faces: string[] = []
+  const textOf = (n: unknown): string => {
+    const node = n as Node
+    if (typeof n === 'string') return n
+    return (node.children ?? []).map(textOf).join('')
+  }
+  const walk = (n: unknown) => {
+    const node = n as Node
+    if (typeof node !== 'object' || node === null) return
+    if (node.type === 'Button') {
+      faces.push((node.children ?? []).map(textOf).join(''))
+      return
+    }
+    for (const c of node.children ?? []) walk(c)
+  }
+  walk(tree)
+
+  return faces
+}

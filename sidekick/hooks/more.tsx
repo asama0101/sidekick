@@ -1,3 +1,4 @@
+import { bracket, COLORS } from './theme'
 // 長い一覧を、新しいほう（先頭）から LIST_LIMIT 件だけ出し、残りは「もっと見る」で開く。
 export const LIST_LIMIT = 5
 
@@ -18,7 +19,7 @@ export function renderMore(ui: Ui, a: { tab: string; total: number; open: boolea
 
   return (
     <Button key={`more-${a.tab}`} plain label={label} onPress={() => a.onToggle()}>
-      <Text color="suggestion">{label}</Text>
+      <Text color={COLORS.button}>{bracket(label)}</Text>
     </Button>
   )
 }

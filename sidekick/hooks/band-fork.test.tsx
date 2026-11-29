@@ -170,7 +170,7 @@ test('a good reply draws the reason under 提案 and the steps, and no goal', as
   await turn($)
   const t = await draw(ui)
   expect(t).not.toContain('🎯 ゴール')
-  expect(t.some(x => x.startsWith('━━ 💡 提案 ━'))).toBe(true)
+  expect(t).toContain('💡 提案')
   expect(t).toContain('案の選択待ち')
   expect(await labels(ui)).toEqual(expect.arrayContaining(['案 A で進めて', '案 B で進めて']))
   await ui.unmount()

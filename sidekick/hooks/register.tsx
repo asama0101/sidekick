@@ -1,7 +1,7 @@
 import { atom, read, update } from 'claude-code'
 import type { Register } from 'claude-code'
 import type { Tab } from '../types'
-import { addTool, BRANCH_COLOR, compactSteps, ICONS, forkPrompt, limitRows, parseForkReply, removeTool, startTurn, SUMMARY_PROMPT, toolLabel } from './band'
+import { addTool, compactSteps, ICONS, forkPrompt, limitRows, parseForkReply, removeTool, startTurn, SUMMARY_PROMPT, toolLabel } from './band'
 import { renderSteps } from './band-view'
 import { renderNow } from './now-view'
 import type { StopKind } from './now-view'
@@ -14,7 +14,8 @@ import type { Run, Snapshot } from './git'
 import { renderHistoryTab } from './history-view'
 import { DEFAULT_QUICK, addQuick, createClearGuard, moveQuickInGroup, addSkip, parseQuick, parseSkips, parseSlash, removeQuick, splitPhrases } from './lib'
 import { renderCommandRow, renderPhraseList, renderPromptTab } from './quick-view'
-import { headingHead, headingTail } from './section'
+import { renderFrame } from './frame'
+import { bracket, COLORS } from './theme'
 import { around, createRefresher, ghDelayMs, wantsGh } from './refresh'
 import { renderStatusLine } from './statusline'
 
@@ -48,6 +49,8 @@ const band = atom(
     turnId: null as string | null,
     // 直近に動いていたツールの名前と、直近の停止がエラー・拒否のときの記録（パネル上部の欄に出す）。
     lastTool: null as string | null,
+    // 直近のターンの所要時間とトークン数（上部の欄の「停止中」に出す）。
+    lastTurn: null as { durationMs: number; tokens: number } | null,
     // 動いているサブエージェント（id は agentId）。
     agents: [] as { id: string; label: string; startedAt: number }[],
     lastError: null as { tool: string; kind: StopKind } | null,
@@ -625,7 +628,7 @@ export const register: Register = on => {
     if (e.agentId === undefined) {
       const stop = e.reason === 'answer' ? null : e.reason
       // 自分で止めた（aborted）ときは、原因を調べる対象ではないので、記録しない。
-      await update($, band, b => ({ ...b, state: 'stopped' as const, lastError: stop === 'error' || stop === 'refusal' ? { tool: b.lastTool ?? 'ツール', kind: stop } : null }))
+      await update($, band, b => ({ ...b, state: 'stopped' as const, lastTurn: { durationMs: e.durationMs, tokens: (e.usage?.input_tokens ?? 0) + (e.usage?.output_tokens ?? 0) }, lastError: stop === 'error' || stop === 'refusal' ? { tool: b.lastTool ?? 'ツール', kind: stop } : null }))
     }
     refetch($)
     const out = await next(e)
@@ -801,6 +804,7 @@ export const register: Register = on => {
         {renderNow({ Box, Text, Button }, {
           running: b.state === 'running' ? { label: toolLabel(b.run), elapsedMs: b.run.startedAt !== null ? now - b.run.startedAt : null } : null,
           agents: b.agents.map(agent => ({ label: agent.label, elapsedMs: now - agent.startedAt })),
+          idle: b.state === 'running' ? null : { lastTurn: b.lastTurn },
           error: b.state === 'running' ? null : b.lastError,
           onStop: () => void stopTurn($),
           onInvestigate: text => void sendQuick($, text),
@@ -825,24 +829,26 @@ export const register: Register = on => {
           onMove: (text, delta) => void saveQuick($, list => moveQuickInGroup(list, text, delta)).catch(() => {}),
           onToggleMore: () => toggleMore('quick'),
         })}
-        <Box flexDirection="column" gap={1}>
-          <Box gap={1}>
-            {headingHead({ Text })}
-            {TABS.map(item =>
-              current === item.id ? (
-                <Button key={`tab-${item.id}`} plain label={`▸ ${item.label}`} onPress={() => selectTab($, desk, item.id)}>
-                  <Text bold underline color={BRANCH_COLOR}>{`${TAB_ICON[item.id]} ${item.label}`}</Text>
-                </Button>
-              ) : (
-                <Button key={`tab-${item.id}`} plain dimColor label={item.label} onPress={() => selectTab($, desk, item.id)}>
-                  <Text dimColor>{`${TAB_ICON[item.id]} ${item.label}`}</Text>
-                </Button>
-              ),
-            )}
-            {headingTail({ Text })}
-          </Box>
-          {body}
-        </Box>
+        {renderFrame({ Box, Text }, {
+          children: (
+            <Box flexDirection="column" gap={1}>
+              <Box gap={1}>
+                {TABS.map(item =>
+                  current === item.id ? (
+                    <Button key={`tab-${item.id}`} plain label={`▸ ${item.label}`} onPress={() => selectTab($, desk, item.id)}>
+                      <Text bold backgroundColor={COLORS.head} color={COLORS.ink}>{` ▸ ${TAB_ICON[item.id]} ${item.label} `}</Text>
+                    </Button>
+                  ) : (
+                    <Button key={`tab-${item.id}`} plain label={item.label} onPress={() => selectTab($, desk, item.id)}>
+                      <Text color={COLORS.button}>{bracket(`${TAB_ICON[item.id]} ${item.label}`)}</Text>
+                    </Button>
+                  ),
+                )}
+              </Box>
+              {body}
+            </Box>
+          ),
+        })}
       </Box>
     )
   })

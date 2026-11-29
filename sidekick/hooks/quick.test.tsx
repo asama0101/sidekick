@@ -1,7 +1,8 @@
 import { expect, test } from 'claude-code/testing'
 
 import { DEFAULT_QUICK, addQuick, addSkip, moveQuick, parseQuick, parseSkips, removeQuick } from './lib'
-import { ancestorsOf, parentOf, textsOf } from './test-kit'
+import { ancestorsOf, buttonFaces, parentOf, textsOf } from './test-kit'
+import { renderCommandRow, renderPhraseList } from './quick-view'
 
 const PANE = {
   plugin: 'sidekick',
@@ -47,7 +48,7 @@ function fakeEngine(on: any, entries?: Record<string, unknown>) {
 const start = ($: any) => $.session.start({ cwd: 'D:/p', surface: 'terminal', interactive: true })
 const send = ($: any, text: string, origin: any = { kind: 'composer' }) => $.prompt.submit({ text, origin })
 // 定型文の一覧は、ふつうの Text。ボタンの label は props にあり、children には入らない。
-const labels = async (ui: any): Promise<string[]> => textsOf(await ui.drawn()).filter(text => !/^[▲▼] /.test(text) && !text.startsWith('━━') && !/^\s*━+$/.test(text))
+const labels = async (ui: any): Promise<string[]> => textsOf(await ui.drawn()).filter(text => !/^\[?[▲▼] /.test(text) && !text.startsWith('━━') && !text.startsWith('💤') && !['定型文', 'コマンド'].includes(text) && !/^\s*━+$/.test(text))
 const open = async ($: any) => {
   const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
   await ui.press({ key: 'tab-quick' })
@@ -104,13 +105,13 @@ test('the phrase is plain text; actions are borderless words on the next line, w
   const send = JSON.stringify(await ui.find({ key: 'quick-1' }))
   expect(send).toContain('"plain":true')
   expect(send).not.toContain('"variant"')
-  expect(send).toContain('"color":"suggestion"')
-  expect(send).toContain('"children":["▶ 送信"]')
+  expect(send).toContain('"color":"#4fd1b8"')
+  expect(send).toContain('"children":["[▶ 送信]"]')
   const del = JSON.stringify(await ui.find({ key: 'quick-del-1' }))
   expect(del).toContain('"plain":true')
   // 削除は、記号も言葉も赤（薄くしない）。
-  expect(del).toContain('"color":"error"')
-  expect(del).toContain('"children":["× 削除"]')
+  expect(del).toContain('"color":"#ff8a80"')
+  expect(del).toContain('"children":["[× 削除]"]')
   expect(del).not.toContain('"dimColor"')
   // 定型文の一覧は縦並びで、項目の間に空行（gap 1）がある。
   const list = ancestorsOf(tree, 'quick-1').some(
@@ -128,7 +129,7 @@ test('every row has the same four actions in the same order: 送信, 削除, 上
   const tree = await ui.drawn()
   const rows = [0, 1, 2].map(i => parentOf(tree, `quick-${i}`) as { children: { type: string; props?: { label?: string }; children?: unknown[] }[] })
   const words = (row: (typeof rows)[number]) =>
-    row.children.map(c => (c.type === 'Button' ? c.props?.label : (c.children as string[])[0]))
+    row.children.map(c => (c.type === 'Button' ? c.props?.label : ((c.children as string[])[0] as string).replace(/^\[(.*)\]$/, '$1')))
   for (const row of rows) {
     expect(words(row)).toEqual(['▶ 送信', '× 削除', '▲ 上へ', '▼ 下へ'])
   }
@@ -272,13 +273,13 @@ test('the first phrase has no ▲ and the last has no ▼; the others have both'
   expect(await ui.find({ key: 'quick-down-2' })).toBeUndefined()
   const up = JSON.stringify(await ui.find({ key: 'quick-up-1' }))
   expect(up).toContain('"plain":true')
-  expect(up).toContain('"children":["▲ 上へ"]')
+  expect(up).toContain('"children":["[▲ 上へ]"]')
   const down = JSON.stringify(await ui.find({ key: 'quick-down-1' }))
-  expect(down).toContain('"children":["▼ 下へ"]')
-  // 並び替えは、送信・削除より目立たないように、グレー（dimColor）で出す。アクセント色は付けない。
+  expect(down).toContain('"children":["[▼ 下へ]"]')
+  // 並び替えは、送信・削除より目立たないように、灰色で出す。青緑は使わない。
   for (const move of [up, down]) {
-    expect(move).toContain('"dimColor":true')
-    expect(move).not.toContain('"color":"suggestion"')
+    expect(move).toContain('"color":"#8d9d99"')
+    expect(move).not.toContain('#4fd1b8')
   }
   // 4 つの操作は、同じ段にある。
   const tree = await ui.drawn()
@@ -438,4 +439,37 @@ test('pressing delete twice on the same drawn row removes only that phrase', asy
   expect(saved.get('quick')).toEqual(await labels(ui))
   expect(saved.get('quick')).not.toContain(PHRASES[0])
   await ui.unmount()
+})
+
+// ---- 枠・見出し・ボタンの見た目（純粋な描画） ----
+const pure = { Box: 'Box', Text: 'Text', Button: 'Button' }
+type PNode = { type: string; props: Record<string, any>; children: any[] }
+const findAll = (node: any, pred: (n: PNode) => boolean): PNode[] => {
+  if (typeof node !== 'object' || node === null) return []
+  const out: PNode[] = pred(node) ? [node] : []
+  for (const c of node.children ?? []) out.push(...findAll(c, pred))
+  return out
+}
+const noop = () => {}
+
+test('the command row is a framed box headed コマンド; each command and its × are bracketed buttons, × in red', async () => {
+  const tree = renderCommandRow(pure, { commands: ['/compact', '/clear'], onSend: noop, onRemove: noop }) as PNode
+  expect(tree.props.borderStyle).toBe('round')
+  expect(textsOf(tree)[0]).toBe('コマンド')
+  expect(buttonFaces(tree)).toEqual(['[/compact]', '[×]', '[/clear]', '[×]'])
+  const colours = findAll(tree, n => n.type === 'Button').map(b => findAll(b, n => n.type === 'Text')[0]!.props.color)
+  expect(colours).toEqual(['#4fd1b8', '#ff8a80', '#4fd1b8', '#ff8a80'])
+  expect(renderCommandRow(pure, { commands: [], onSend: noop, onRemove: noop })).toBeNull()
+})
+
+test('the phrase list is a framed box headed 定型文; 送信 is teal, 削除 red, the movers grey; the ends keep a dim bracketed slot', async () => {
+  const tree = renderPhraseList(pure, { phrases: ['a', 'b'], open: false, onSend: noop, onRemove: noop, onMove: noop, onToggleMore: noop }) as PNode
+  expect(tree.props.borderStyle).toBe('round')
+  expect(textsOf(tree)[0]).toBe('定型文')
+  expect(buttonFaces(tree)).toEqual(['[▶ 送信]', '[× 削除]', '[▼ 下へ]', '[▶ 送信]', '[× 削除]', '[▲ 上へ]'])
+  expect(textsOf(tree)).toEqual(expect.arrayContaining(['[▲ 上へ]', '[▼ 下へ]']))
+  const colour = (face: string) => findAll(tree, n => n.type === 'Button').filter(b => findAll(b, n => n.type === 'Text')[0]!.children.join('') === face).map(b => findAll(b, n => n.type === 'Text')[0]!.props.color)
+  expect(colour('[▶ 送信]')).toEqual(['#4fd1b8', '#4fd1b8'])
+  expect(colour('[× 削除]')).toEqual(['#ff8a80', '#ff8a80'])
+  expect(colour('[▼ 下へ]')).toEqual(['#8d9d99'])
 })
