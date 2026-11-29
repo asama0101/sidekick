@@ -39,6 +39,7 @@ test('the プロンプト tab folds 最近送った文; the toggle opens it, and
   fakeEngine(on)
   await send($, 'hello')
   const ui = await mount($)
+  await ui.press({ key: 'tab-quick' })
   expect(labelsOf(await ui.drawn())).toContain('▸ 最近送った文（1）')
   expect(textsOf(await ui.drawn()).filter(t => /^[0-9]+\. /.test(t))).toEqual([])
   await ui.press({ key: 'recent-toggle' })

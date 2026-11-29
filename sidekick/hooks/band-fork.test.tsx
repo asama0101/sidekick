@@ -423,6 +423,7 @@ test('a step sent by a click lands in the history', async ($, on) => {
   engine(on)
   await start($)
   const ui = await mount($)
+  await ui.press({ key: 'tab-quick' })
   await turn($)
   await ui.press({ key: 'band-step-0' })
   await settle()

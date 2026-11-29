@@ -83,6 +83,7 @@ test('the sections run top to bottom: commands, 提案, 定型文, the tab row, 
   engine(on, { quick: ['/compact', '普通の文'], cmdSeeded: true })
   await start($)
   const ui = await mount($)
+  await ui.press({ key: 'tab-quick' })
   await $.turn.start({ text: 'hi', turnId: 't1' })
   await $.turn.complete(done())
   await settle()
@@ -142,6 +143,7 @@ test('the tabs sit inside the last frame: the open tab is a dark teal band with 
   engine(on, { quick: ['普通の文'], cmdSeeded: true })
   await start($)
   const ui = await mount($)
+  await ui.press({ key: 'tab-quick' })
   const open = JSON.stringify(await ui.find({ key: 'tab-quick' }))
   // 暗い青緑の帯に、黄色の太字（明るい黄色の帯は、まぶしいため使わない）。
   expect(open).toContain('"backgroundColor":"#2f4d47"')
