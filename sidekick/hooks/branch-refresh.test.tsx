@@ -90,6 +90,9 @@ test('pressing the ブランチ tab reads git and gh; the other tabs read only t
   const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
   await ui.press({ key: 'tab-quick' })
   await settle(e.calls)
+  e.calls.length = 0
+  await $.tool.call({ tool: 'Bash', command: 'ls' })
+  await settle(e.calls)
   expect(e.calls.slice().sort()).toEqual(LIGHT.slice().sort())
   expect(e.calls.some(c => c.includes('for-each-ref'))).toBe(false)
   expect(gh(e.calls)).toBe(0)
@@ -110,8 +113,14 @@ test('on another tab, the folder is checked again after the git reads, before ba
   e.cfg.onCwd = () => order.push('cwd')
   e.cfg.onRun = () => order.push('run')
   await start($)
+  const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
+  await ui.press({ key: 'tab-quick' })
   await settle(e.calls)
-  // 先頭の cwd は、session.start の使用量の取得（statusline 用）が読むもの。
+  order.length = 0
+  await $.tool.call({ tool: 'Bash', command: 'ls' })
+  await settle(e.calls)
+  await ui.unmount()
+  // 先頭の cwd は、tool.call の使用量の取得（statusline 用）が読むもの。
   expect(order.join(' ')).toBe('cwd cwd run run cwd')
 })
 

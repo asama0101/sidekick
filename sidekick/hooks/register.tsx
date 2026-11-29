@@ -30,7 +30,7 @@ const SEED_COMMANDS = ['/compact', '/clear']
 const SHAPE = { shape: 'desk-1' } as const
 const history = atom({ plugin: 'sidekick', key: 'history' } as const, [], SHAPE)
 const quick = atom({ plugin: 'sidekick', key: 'quick' } as const, [...DEFAULT_QUICK], SHAPE)
-const tab = atom({ plugin: 'sidekick', key: 'tab' } as const, 'quick' as Tab)
+const tab = atom({ plugin: 'sidekick', key: 'tab' } as const, 'git' as Tab)
 const selected = atom({ plugin: 'sidekick', key: 'selected' } as const, null as number | null)
 // 「今はしない」を押した、リリースの状態の目印（releaseKey）。状態（最新のタグ・未リリースの数）が変わると目印も変わり、また聞く。ストアにも残す。
 const releaseSkip = atom({ plugin: 'sidekick', key: 'releaseSkip' } as const, [] as string[])
