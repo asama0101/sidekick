@@ -139,6 +139,20 @@ test('a running subagent shows its type and disappears when its turn completes',
   await ui.unmount()
 })
 
+test('the subagent type comes from the agent list by id, not from the order of spawns', async ($, on) => {
+  engine(on, { quick: [], cmdSeeded: true })
+  on('agent.spawn', () => ({ model: 'm', agentId: 'a1' }))
+  on('agent.list', () => ({ value: [{ id: 'a1', type: 'Plan' }] }))
+  await start($)
+  const ui = await mount($)
+  await $.turn.start({ text: 'hi', turnId: 't1' })
+  await $.agent.spawn({ tool_use_id: 'u1', prompt: 'p', description: 'd', subagentType: 'Explore' } as any)
+  await $.turn.start({ text: 'p', turnId: 's1', agentId: 'a1' })
+  await settle()
+  expect(textsOf(await ui.drawn())).toContain('⚡ サブエージェント Plan')
+  await ui.unmount()
+})
+
 test('the tabs sit inside the last frame: the open tab is a dark teal band with yellow text, the other a teal [bracketed] button', async ($, on) => {
   engine(on, { quick: ['普通の文'], cmdSeeded: true })
   await start($)
