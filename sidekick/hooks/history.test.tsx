@@ -152,12 +152,13 @@ test('each tab name carries its icon, the selected and the others', async ($, on
   await ui.unmount()
 })
 
-test('the panel opens on プロンプト; the open tab is a yellow band marked with ▸, the other a teal bracketed button', async ($, on) => {
+test('the panel opens on プロンプト; the open tab is a dark teal band with yellow bold text, marked with ▸, the other a teal bracketed button', async ($, on) => {
   fakeEngine(on)
   const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
   const tab = async (key: string) => JSON.stringify(await ui.find({ key }))
   expect(await tab('tab-quick')).toContain('"label":"▸ プロンプト"')
-  expect(await tab('tab-quick')).toContain('"backgroundColor":"#f4c95d"')
+  expect(await tab('tab-quick')).toContain('"backgroundColor":"#2f4d47"')
+  expect(await tab('tab-quick')).not.toContain('"backgroundColor":"#f4c95d"')
   expect(await tab('tab-quick')).toContain('"bold":true')
   expect(await tab('tab-git')).toContain('"label":"Git"')
   expect(await tab('tab-git')).toContain('"color":"#4fd1b8"')
@@ -165,7 +166,7 @@ test('the panel opens on プロンプト; the open tab is a yellow band marked w
   expect(await ui.find({ key: 'tab-history' })).toBeUndefined()
   await ui.press({ key: 'tab-git' })
   expect(await tab('tab-git')).toContain('"label":"▸ Git"')
-  expect(await tab('tab-git')).toContain('"backgroundColor":"#f4c95d"')
+  expect(await tab('tab-git')).toContain('"backgroundColor":"#2f4d47"')
   expect(await tab('tab-quick')).toContain('"label":"プロンプト"')
   expect(await tab('tab-quick')).toContain('"color":"#4fd1b8"')
   expect(await tab('tab-quick')).not.toContain('backgroundColor')

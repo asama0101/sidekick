@@ -836,7 +836,7 @@ export const register: Register = on => {
                 {TABS.map(item =>
                   current === item.id ? (
                     <Button key={`tab-${item.id}`} plain label={`▸ ${item.label}`} onPress={() => selectTab($, desk, item.id)}>
-                      <Text bold backgroundColor={COLORS.head} color={COLORS.ink}>{` ▸ ${TAB_ICON[item.id]} ${item.label} `}</Text>
+                      <Text bold backgroundColor={COLORS.tabBand} color={COLORS.head}>{` ▸ ${TAB_ICON[item.id]} ${item.label} `}</Text>
                     </Button>
                   ) : (
                     <Button key={`tab-${item.id}`} plain label={item.label} onPress={() => selectTab($, desk, item.id)}>
