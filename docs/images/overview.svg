@@ -63,8 +63,8 @@
 <text x="564" y="282" class="m">残りのタスクを教えて</text>
 <text x="564" y="300" class="bt2">[▶ 送信]</text><text x="640" y="300" class="del">[× 削除]</text><text x="712" y="300" class="md">[▲ 上へ]</text><text x="784" y="300" class="md">[▼ 下へ]</text>
 <rect x="552" y="336" width="316" height="96" rx="4" class="fr"/>
-<rect x="560" y="342" width="110" height="20" rx="3" fill="#2f4d47"/><text x="566" y="357" class="hd2">▸ 💬 プロンプト</text>
-<text x="684" y="357" class="bt2">[🔀 Git]</text>
+<text x="564" y="357" class="bt2">[🔀 Git]</text>
+<rect x="648" y="342" width="110" height="20" rx="3" fill="#2f4d47"/><text x="654" y="357" class="hd2">▸ 💬 プロンプト</text>
 <rect x="562" y="368" width="296" height="22" rx="3" fill="#0f1614" stroke="#2c3b38"/>
 <text x="570" y="384" class="md">新しい定型文を入力して Enter</text>
 <text x="564" y="414" class="bt2">[▸ 最近送った文（3）]</text>

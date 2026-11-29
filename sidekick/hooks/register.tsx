@@ -86,8 +86,8 @@ const branchSel = atom({ plugin: 'sidekick', key: 'branchSel' } as const, null a
 const TAB_ICON: Record<Tab, string> = { quick: ICONS.quick, git: ICONS.git }
 
 const TABS: readonly { id: Tab; label: string }[] = [
-  { id: 'quick', label: 'プロンプト' },
   { id: 'git', label: 'Git' },
+  { id: 'quick', label: 'プロンプト' },
 ]
 
 // 定型文を変えたら、atom（画面）とストア（次のセッション）の両方に書く。`$` を受け取る関数は、トップレベルに置く。

@@ -95,12 +95,12 @@ test('the band yields to a survey', async ($, on) => {
   await ui.unmount()
 })
 
-test('tabs are ordered quick, git', async ($, on) => {
+test('tabs are ordered git, quick', async ($, on) => {
   fakeEngine(on, [])
   const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
   await ui.press({ key: 'tab-quick' })
   const json = JSON.stringify(await ui.drawn())
   const labels = [...json.matchAll(/"key":"tab-[a-z]+"[^{}]*?"label":"([^"]*)"|"label":"([^"]*)"[^{}]*?"key":"tab-[a-z]+"/g)].map(m => m[1] ?? m[2])
-  expect(labels).toEqual(['▸ プロンプト', 'Git'])
+  expect(labels).toEqual(['Git', '▸ プロンプト'])
   await ui.unmount()
 })
