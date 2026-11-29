@@ -104,11 +104,11 @@ test('the prompt is plain text; actions are borderless words on the next line, w
   // 文は Button の label に入れない。操作は、枠のない（plain）短い言葉。
   expect(json).not.toContain('"label":"1. ')
   expect(json).toContain('"label":"＋ 定型文に追加"')
-  for (const [key, colour] of [['history-1', '#8d9d99'], ['history-add-1', '#4fd1b8']] as const) {
+  for (const [key, colour] of [['history-1', '#4fd1b8'], ['history-add-1', '#4fd1b8']] as const) {
     const button = JSON.stringify(await ui.find({ key }))
     expect(button).toContain('"plain":true')
     expect(button).not.toContain('"variant"')
-    // 操作は、角かっこで囲んだ 1 つの Text（全文は灰色、定型文に追加は青緑）。
+    // 操作は、角かっこで囲んだ 1 つの Text（どちらも押せるボタンなので、青緑）。
     expect(button).toContain(`"color":"${colour}"`)
   }
   expect(JSON.stringify(await ui.find({ key: 'history-1' }))).toContain('"children":["[▾ 全文]"]')

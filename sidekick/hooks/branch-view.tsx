@@ -234,7 +234,7 @@ export function renderBranchTab(ui: Ui, a: Args) {
                   </Button>
                 )}
                 <Button key="git-release-skip" plain label="今はしない" onPress={() => a.release.onSkip(release.key)}>
-                  <Text color={COLORS.muted}>{bracket('今はしない')}</Text>
+                  <Text color={COLORS.button}>{bracket('今はしない')}</Text>
                 </Button>
               </Box>
             </Box>
@@ -259,7 +259,7 @@ export function renderBranchTab(ui: Ui, a: Args) {
                 {isNow && chosen.now.id === MERGE_STAGE && prLink !== null && <Text>{linkOf(Link, prLink.text, prLink.href)}</Text>}
                 {isNow && chosen.now.id === RELEASE_STAGE && next !== null && (
                   <Button key="git-stage-release-skip" plain label="今はしない" onPress={() => a.release.onSkip(releaseKey(snap.release))}>
-                    <Text color={COLORS.muted}>{bracket('今はしない')}</Text>
+                    <Text color={COLORS.button}>{bracket('今はしない')}</Text>
                   </Button>
                 )}
                 {isNow && next !== null && (a.busy ? (

@@ -598,6 +598,8 @@ test('release: on the default branch with commits after the latest tag, the choi
   expect(await texts(ui)).toContain('リリース  v1.2.0 以降 3 件が、まだリリースされていません')
   expect(JSON.stringify(await ui.find({ key: 'git-release' }))).toContain('▶ リリースする')
   expect(await ui.find({ key: 'git-release-skip' })).toBeDefined()
+  // 押せるボタンなので、灰色（押せない・補足）でなく青緑。
+  expect(JSON.stringify(await ui.find({ key: 'git-release-skip' }))).toContain('"color":"#4fd1b8"')
   await ui.press({ key: 'git-release' })
   await ui.press({ key: 'git-release' })
   await flush()

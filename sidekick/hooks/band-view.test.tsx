@@ -60,3 +60,10 @@ test('step buttons wear square brackets; the recommended mark stays inside; labe
   const compact = draw({ items: ['a'], reason: 'R', recommended: null }, () => {}, undefined, { items: ['x'], onPick() {} })
   expect(buttonFaces(compact)).toEqual(['[1  a]', '[2  x]'])
 })
+
+test('the recommended step is bold inside its brackets; the others are not', async () => {
+  const tree = draw({ items: ['a', 'b'], reason: 'R', recommended: 1 })
+  const textOf = (key: string) => find(find(tree, n => n.props?.key === key)[0], n => n.type === 'Text')[0]!
+  expect(textOf('band-step-1').props.bold).toBe(true)
+  expect(textOf('band-step-0').props.bold).not.toBe(true)
+})

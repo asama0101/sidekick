@@ -38,7 +38,7 @@ export function renderHistoryTab(ui: Ui, a: HistoryArgs) {
               <Text>{`${n}. ${isOpen ? stripControl(text) : preview(text)}`}</Text>
               <Box gap={2}>
                 <Button key={`history-${n}`} plain label={`${mark} ${word}`} onPress={() => a.onToggleFull(n)}>
-                  <Text color={COLORS.muted}>{bracket(`${mark} ${word}`)}</Text>
+                  <Text color={COLORS.button}>{bracket(`${mark} ${word}`)}</Text>
                 </Button>
                 <Button key={`history-add-${n}`} plain label="＋ 定型文に追加" onPress={() => a.onAddQuick(text)}>
                   <Text color={COLORS.button}>{bracket('＋ 定型文に追加')}</Text>

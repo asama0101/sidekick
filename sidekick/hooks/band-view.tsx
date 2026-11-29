@@ -36,7 +36,7 @@ export function renderSteps(ui: Ui, a: StepsArgs) {
 
             return (
               <Button key={`band-step-${i}`} plain label={text} onPress={() => a.onPick(i)}>
-                <Text color={COLORS.button}>{bracket(`${i + 1}  ${text}${best ? ' (推奨)' : ''}`)}</Text>
+                <Text bold={best} color={COLORS.button}>{bracket(`${i + 1}  ${text}${best ? ' (推奨)' : ''}`)}</Text>
               </Button>
             )
           })}
