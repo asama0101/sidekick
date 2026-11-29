@@ -114,3 +114,32 @@ export function createClearGuard(now: () => number): { press(key: string): 'arme
     },
   }
 }
+
+// ---- 定型文の分け方 ----
+
+const isCommand = (text: string) => text.startsWith('/')
+
+// 定型文を、`/` で始まるもの（コマンドの行）と、それ以外（定型文の一覧）に分ける。順は保つ。
+export function splitPhrases(list: readonly string[]): { commands: string[]; texts: string[] } {
+  return { commands: list.filter(isCommand), texts: list.filter(t => !isCommand(t)) }
+}
+
+// 同じ種類（コマンドどうし、文どうし）のなかで、いちばん近い隣と入れ替える。端や、ない文は、そのまま。
+export function moveQuickInGroup(list: readonly string[], text: string, delta: number): string[] {
+  const from = list.indexOf(text)
+  if (from < 0 || (delta !== 1 && delta !== -1)) {
+    return [...list]
+  }
+  let to = from + delta
+  while (to >= 0 && to < list.length && isCommand(list[to] as string) !== isCommand(text)) {
+    to += delta
+  }
+  if (to < 0 || to >= list.length) {
+    return [...list]
+  }
+  const next = [...list]
+  next[from] = list[to] as string
+  next[to] = text
+
+  return next
+}

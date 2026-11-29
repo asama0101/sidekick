@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-import { createClearGuard, parseSlash } from './lib'
+import { createClearGuard, moveQuickInGroup, parseSlash, splitPhrases } from './lib'
 
 test('parseSlash splits /command and its arguments; anything else is null', async () => {
   expect(parseSlash('/compact')).toEqual({ command: 'compact', args: '' })
@@ -34,4 +34,36 @@ test('the clear guard lets go after 3 seconds, after another key, and after rese
   expect(guard.press('/clear')).toBe('armed')
   now += 3000
   expect(guard.press('/clear')).toBe('run')
+})
+
+test('splitPhrases puts the / phrases in commands and the others in texts, keeping the order', async () => {
+  expect(splitPhrases(['a', '/compact', 'b', '/clear'])).toEqual({ commands: ['/compact', '/clear'], texts: ['a', 'b'] })
+  expect(splitPhrases([])).toEqual({ commands: [], texts: [] })
+})
+
+test('moveQuickInGroup swaps a phrase with the nearest neighbour of the same group, skipping the other group', async () => {
+  const list = ['a', '/x', 'b', '/y', 'c']
+  expect(moveQuickInGroup(list, 'b', -1)).toEqual(['b', '/x', 'a', '/y', 'c'])
+  expect(moveQuickInGroup(list, 'a', 1)).toEqual(['b', '/x', 'a', '/y', 'c'])
+  expect(moveQuickInGroup(list, '/y', -1)).toEqual(['a', '/y', 'b', '/x', 'c'])
+  // 端と、ない文は、そのまま。
+  expect(moveQuickInGroup(list, 'a', -1)).toEqual(list)
+  expect(moveQuickInGroup(list, 'c', 1)).toEqual(list)
+  expect(moveQuickInGroup(list, 'zzz', 1)).toEqual(list)
+})
+
+test('splitPhrases puts the / phrases in commands and the others in texts, keeping the order', async () => {
+  expect(splitPhrases(['a', '/compact', 'b', '/clear'])).toEqual({ commands: ['/compact', '/clear'], texts: ['a', 'b'] })
+  expect(splitPhrases([])).toEqual({ commands: [], texts: [] })
+})
+
+test('moveQuickInGroup swaps a phrase with the nearest neighbour of the same group, skipping the other group', async () => {
+  const list = ['a', '/x', 'b', '/y', 'c']
+  expect(moveQuickInGroup(list, 'b', -1)).toEqual(['b', '/x', 'a', '/y', 'c'])
+  expect(moveQuickInGroup(list, 'a', 1)).toEqual(['b', '/x', 'a', '/y', 'c'])
+  expect(moveQuickInGroup(list, '/y', -1)).toEqual(['a', '/y', 'b', '/x', 'c'])
+  // 端と、ない文は、そのまま。
+  expect(moveQuickInGroup(list, 'a', -1)).toEqual(list)
+  expect(moveQuickInGroup(list, 'c', 1)).toEqual(list)
+  expect(moveQuickInGroup(list, 'zzz', 1)).toEqual(list)
 })

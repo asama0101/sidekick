@@ -12,14 +12,18 @@ import { cachedEffort, forgetEffort } from './effort'
 import { collect, collectLight, enrich, replaceIfSame } from './git'
 import type { Run, Snapshot } from './git'
 import { renderHistoryTab } from './history-view'
-import { DEFAULT_QUICK, addQuick, createClearGuard, moveQuick, addSkip, parseQuick, parseSkips, parseSlash, removeQuick } from './lib'
-import { renderQuickTab } from './quick-view'
+import { DEFAULT_QUICK, addQuick, createClearGuard, moveQuickInGroup, addSkip, parseQuick, parseSkips, parseSlash, removeQuick, splitPhrases } from './lib'
+import { renderCommandRow, renderPhraseList, renderPromptTab } from './quick-view'
+import { headingHead, headingTail } from './section'
 import { around, createRefresher, ghDelayMs, wantsGh } from './refresh'
 import { renderStatusLine } from './statusline'
 
 const PANE = 'sidekick'
 const STORE_KEY = 'quick'
 const SKIP_STORE_KEY = 'releaseSkip'
+// /compact と /clear を、最初の 1 回だけ定型文に足したか。
+const SEED_STORE_KEY = 'cmdSeeded'
+const SEED_COMMANDS = ['/compact', '/clear']
 
 // 状態は、このモジュールの atom に持つ。形を変えるときは、shape のタグを変える。
 const SHAPE = { shape: 'desk-1' } as const
@@ -44,6 +48,8 @@ const band = atom(
     turnId: null as string | null,
     // 直近に動いていたツールの名前と、直近の停止がエラー・拒否のときの記録（パネル上部の欄に出す）。
     lastTool: null as string | null,
+    // 動いているサブエージェント（id は agentId）。
+    agents: [] as { id: string; label: string; startedAt: number }[],
     lastError: null as { tool: string; kind: StopKind } | null,
   },
 )
@@ -65,6 +71,8 @@ const recentOpen = atom({ plugin: 'sidekick', key: 'recentOpen' } as const, fals
 const bandFetch = { running: false, again: false }
 // 実行中のツールの印。呼び出しごとに 1 つ増やす。
 let toolSeq = 0
+// agent.spawn で見た種類名。サブエージェントの turn.start が来た順に使う。
+const spawnLabels: string[] = []
 // 自分の fork の印。id は走っている fork の番号（なければ null）。userSent は、fork の開始後に prompt.submit があったか（送信元は問わない）。
 // fork の最中の turn.start・turn.complete・tool.call は、prompt.submit のあとの turn.start までは帯に反映しない。session.start で戻す。
 const forkGuard = { seq: 0, id: null as number | null, userSent: false }
@@ -584,6 +592,11 @@ export const register: Register = on => {
       }
       forkGuard.id = null
     }
+    if (e.agentId !== undefined) {
+      const agentId = e.agentId
+      const label = spawnLabels.shift() ?? 'サブエージェント'
+      await update($, band, b => (b.agents.some(a => a.id === agentId) ? b : { ...b, agents: [...b.agents, { id: agentId, label, startedAt: Date.now() }] })).catch(() => {})
+    }
     if (e.agentId === undefined) {
       await update($, band, b => ({ ...b, state: 'running' as const, run: startTurn(Date.now()), lastTool: null, lastError: null, steps: [], recommended: null, turnId: e.turnId }))
     }
@@ -593,6 +606,10 @@ export const register: Register = on => {
   })
 
   on('turn.complete', async ($, e, next) => {
+    if (e.agentId !== undefined) {
+      const agentId = e.agentId
+      await update($, band, b => ({ ...b, agents: b.agents.filter(a => a.id !== agentId) })).catch(() => {})
+    }
     // 依頼のターンが終わったら、同じ状態でも「次へ進む」をもう一度押せる。サブエージェントと自分の fork の完了では、消さない。
     if (e.agentId === undefined && forkGuard.id === null) {
       nextSentKey = null
@@ -620,11 +637,22 @@ export const register: Register = on => {
     return out
   })
 
+  on('agent.spawn', async ($, e, next) => {
+    spawnLabels.push(e.subagentType)
+    if (spawnLabels.length > 20) {
+      spawnLabels.shift()
+    }
+
+    return next(e)
+  })
+
   on('session.start', async ($, e, next) => {
     forgetEffort()
     forkGuard.id = null
     forkGuard.userSent = false
     lastCompactAt.fill(0)
+    spawnLabels.length = 0
+    await update($, band, b => (b.agents.length === 0 ? b : { ...b, agents: [] })).catch(() => {})
     clearGuard.reset()
     bandFetch.running = false
     bandFetch.again = false
@@ -655,8 +683,18 @@ export const register: Register = on => {
     }
     void $.ui.open({ id: PANE, title: 'Sidekick' }).catch(() => {})
     try {
-      const saved = parseQuick(await $.store.get(STORE_KEY))
-      await update($, quick, () => saved ?? [...DEFAULT_QUICK])
+      let list = parseQuick(await $.store.get(STORE_KEY)) ?? [...DEFAULT_QUICK]
+      // /compact と /clear は、最初の 1 回だけ足す。あとで消しても、足し直さない。
+      if ((await $.store.get(SEED_STORE_KEY)) !== true) {
+        list = [...SEED_COMMANDS.filter(c => !list.includes(c)), ...list]
+        try {
+          await $.store.set(STORE_KEY, list)
+          await $.store.set(SEED_STORE_KEY, true)
+        } catch {
+          // 保存できなくても、画面には出す（次のセッションで、もう一度足す）。
+        }
+      }
+      await update($, quick, () => list)
     } catch {
       // 保存した定型文を読めなくても、初期値で動く。
     }
@@ -709,6 +747,8 @@ export const register: Register = on => {
     const u = await read($, usageView)
     const opened = await read($, more)
     const toggleMore = (id: 'quick' | 'history' | 'git') => void (clearGuard.reset(), update($, more, v => ({ ...v, [id]: !v[id] })).catch(() => {}))
+    const allPhrases = await read($, quick)
+    const { commands, texts } = splitPhrases(allPhrases)
     let body
     if (current === 'git') {
       body = renderBranchTab(
@@ -727,18 +767,11 @@ export const register: Register = on => {
     } else {
       const sent = await read($, history)
       const isRecentOpen = await read($, recentOpen)
-      body = renderQuickTab(
+      body = renderPromptTab(
         { Box, Text, Button, Input },
         {
-          phrases: await read($, quick),
-          open: opened.quick,
+          total: allPhrases.length,
           onAdd: value => void saveQuick($, list => addQuick(list, value)).catch(() => {}),
-          onSend: text => void sendQuick($, text),
-          // 位置ではなく文で指す（続けて押したとき、詰まった一覧の別の文を消さない）。一覧にない文は、何もしない。
-          onRemove: text => void saveQuick($, list => removeQuick(list, list.indexOf(text))).catch(() => {}),
-          onMove: (text, delta) => void saveQuick($, list => moveQuick(list, list.indexOf(text), delta)).catch(() => {}),
-          onToggleMore: () => toggleMore('quick'),
-          onCommand: text => void sendQuick($, text),
           recent: {
             count: sent.length,
             open: isRecentOpen,
@@ -761,16 +794,40 @@ export const register: Register = on => {
       )
     }
 
+    const now = Date.now()
+
     return (
-      <Box flexDirection="column" paddingX={1}>
+      <Box flexDirection="column" paddingX={1} gap={1}>
         {renderNow({ Box, Text, Button }, {
-          running: b.state === 'running' ? { label: toolLabel(b.run), elapsedMs: b.run.startedAt !== null ? Date.now() - b.run.startedAt : null } : null,
+          running: b.state === 'running' ? { label: toolLabel(b.run), elapsedMs: b.run.startedAt !== null ? now - b.run.startedAt : null } : null,
+          agents: b.agents.map(agent => ({ label: agent.label, elapsedMs: now - agent.startedAt })),
           error: b.state === 'running' ? null : b.lastError,
           onStop: () => void stopTurn($),
           onInvestigate: text => void sendQuick($, text),
         })}
-        <Box flexDirection="column">
-          <Box gap={3}>
+        {renderCommandRow({ Box, Text, Button }, {
+          commands,
+          onSend: text => void sendQuick($, text),
+          // 位置ではなく文で指す（続けて押したとき、詰まった一覧の別の文を消さない）。一覧にない文は、何もしない。
+          onRemove: text => void saveQuick($, list => removeQuick(list, list.indexOf(text))).catch(() => {}),
+        })}
+        {/* 実行中は選択肢を描かない。 */}
+        {renderSteps({ Box, Text, Button }, {
+          steps: b.state === 'running' || b.steps.length === 0 ? null : { items: b.steps, reason: b.reason, recommended: b.recommended },
+          onPick: i => void pickStep($, i).catch(() => {}),
+          compact: b.state === 'running' ? undefined : { items: compactSteps(u.context?.percent ?? null), onPick: i => void pickCompact($, i).catch(() => {}) },
+        })}
+        {renderPhraseList({ Box, Text, Button }, {
+          phrases: texts,
+          open: opened.quick,
+          onSend: text => void sendQuick($, text),
+          onRemove: text => void saveQuick($, list => removeQuick(list, list.indexOf(text))).catch(() => {}),
+          onMove: (text, delta) => void saveQuick($, list => moveQuickInGroup(list, text, delta)).catch(() => {}),
+          onToggleMore: () => toggleMore('quick'),
+        })}
+        <Box flexDirection="column" gap={1}>
+          <Box gap={1}>
+            {headingHead({ Text })}
             {TABS.map(item =>
               current === item.id ? (
                 <Button key={`tab-${item.id}`} plain label={`▸ ${item.label}`} onPress={() => selectTab($, desk, item.id)}>
@@ -782,16 +839,10 @@ export const register: Register = on => {
                 </Button>
               ),
             )}
+            {headingTail({ Text })}
           </Box>
-          <Box marginTop={1}>{body}</Box>
+          {body}
         </Box>
-        {/* 実行中は選択肢を描かない。 */}
-        {renderSteps({ Box, Text, Button }, {
-          steps: b.state === 'running' || b.steps.length === 0 ? null : { items: b.steps, reason: b.reason, recommended: b.recommended },
-          onPick: i => void pickStep($, i).catch(() => {}),
-          compact: b.state === 'running' ? undefined : { items: compactSteps(u.context?.percent ?? null), onPick: i => void pickCompact($, i).catch(() => {}) },
-          columns: e.props.bodyColumns,
-        })}
       </Box>
     )
   })

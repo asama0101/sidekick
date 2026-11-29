@@ -22,16 +22,12 @@ test('no steps draws nothing', async () => {
   expect(draw(null)).toBeNull()
 })
 
-test('the reason and the numbered steps are drawn under 💡 提案, behind a double rule', async () => {
+test('the reason and the numbered steps are drawn under a 💡 提案 heading line', async () => {
   const tree = draw({ items: ['a', 'b'], reason: 'R', recommended: null })
   const t = textsOf(tree)
-  expect(t).toContain('💡 提案')
+  expect(t.some(x => x.startsWith('━━ 💡 提案 ━'))).toBe(true)
   expect(t).toContain('R')
-  expect(t.filter(x => /^═+$/.test(x))).toHaveLength(1)
   expect(labelsOf(tree)).toEqual(['a', 'b'])
-  // 二重線には、上下に 1 行ずつの空きがある。
-  const rule = find(tree, n => n.type === 'Box' && n.props.marginY === 1)
-  expect(rule).toHaveLength(1)
 })
 
 test('each step is a Button keyed band-step-N, labelled with its text', async () => {
@@ -55,22 +51,4 @@ test('ESC sequences and bidi marks are stripped from the reason and the steps', 
   expect(all.join('')).not.toContain('‮')
   expect(JSON.stringify(tree)).not.toContain('\u001b')
   for (const w of ['s0', 's1', 'reason']) expect(all.some(x => x.includes(w))).toBe(true)
-})
-
-test('the rule is as wide as the pane, less 2 columns, and at least 8', async () => {
-  const width = (columns?: number) => textsOf(draw({ items: ['a'], reason: 'R', recommended: null }, () => {}, columns)).find(x => /^═+$/.test(x))!.length
-  expect(width(80)).toBe(78)
-  expect(width(4)).toBe(8)
-  expect(width(undefined)).toBe(36)
-})
-
-test('compact rows come after the steps, keyed compact-step-N; with no steps they still sit under 💡 提案', async () => {
-  const compact = { items: ['x', 'y'], onPick() {} }
-  const both = draw({ items: ['a'], reason: 'R', recommended: null }, () => {}, undefined, compact)
-  expect(find(both, n => n.type === 'Button').map(b => b.props.key)).toEqual(['band-step-0', 'compact-step-0', 'compact-step-1'])
-  expect(labelsOf(both)).toEqual(['a', 'x', 'y'])
-  const only = draw(null, () => {}, undefined, compact)
-  expect(textsOf(only)).toContain('💡 提案')
-  expect(labelsOf(only)).toEqual(['x', 'y'])
-  expect(draw(null, () => {}, undefined, { items: [], onPick() {} })).toBeNull()
 })

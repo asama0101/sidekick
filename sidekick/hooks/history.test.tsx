@@ -190,7 +190,7 @@ test('one blank row separates the tabs from the body, on both tabs', async ($, o
     const tabs = ancestorsOf(await ui.drawn(), 'tab-quick').at(-1) as { props?: { flexDirection?: string }; children?: { props?: { marginTop?: number } }[] }
     const column = ancestorsOf(await ui.drawn(), 'tab-quick').at(-2) as { props?: { flexDirection?: string }; children?: { props?: { marginTop?: number } }[] }
     expect(tabs).toBeDefined()
-    return column.props?.flexDirection === 'column' && column.children?.some(c => c.props?.marginTop === 1)
+    return column.props?.flexDirection === 'column' && (column.props as { gap?: number }).gap === 1
   }
   expect(await gap()).toBe(true)
   await ui.press({ key: 'tab-git' })
