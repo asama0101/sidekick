@@ -180,12 +180,12 @@ test('the panel opens on プロンプト; the open tab is a dark teal band with 
   await ui.unmount()
 })
 
-test('the tabs are in the order プロンプト, Git', async ($, on) => {
+test('the tabs are in the order Git, プロンプト', async ($, on) => {
   fakeEngine(on)
   const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
   const json = JSON.stringify(await ui.drawn())
-  expect(json.indexOf('tab-quick')).toBeGreaterThan(-1)
-  expect(json.indexOf('tab-quick')).toBeLessThan(json.indexOf('tab-git'))
+  expect(json.indexOf('tab-git')).toBeGreaterThan(-1)
+  expect(json.indexOf('tab-git')).toBeLessThan(json.indexOf('tab-quick'))
   await ui.unmount()
 })
 

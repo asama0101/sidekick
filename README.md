@@ -6,7 +6,7 @@ Claude Code に、プロンプトの下の statusline（2 行）と、横のサ�
 claude plugin install sidekick --marketplace asama0101/sidekick
 ```
 
-<img src="docs/images/overview.svg" alt="Sidekick の全体図。左に会話と、入力欄の上の「サイドパネルの開閉」ボタン、その下の statusline（1 行目にモデルとディレクトリ・ブランチ、2 行目にコンテキスト・5時間枠・7日枠・実行状態）。右のパネルに、上から、実行中・停止中を示す上部の枠と「止める」ボタン、「コマンド」の枠（/compact・/clear）、「提案」の枠、「定型文」の枠、「プロンプト」と「Git」のタブの枠が、並ぶ。見出しは黄色、ボタンは角かっこで囲まれる">
+<img src="docs/images/overview.svg" alt="Sidekick の全体図。左に会話と、入力欄の上の「サイドパネルの開閉」ボタン、その下の statusline（1 行目にモデルとディレクトリ・ブランチ、2 行目にコンテキスト・5時間枠・7日枠・実行状態）。右のパネルに、上から、実行中・停止中を示す上部の枠と「止める」ボタン、「コマンド」の枠（/compact・/clear）、「提案」の枠、「定型文」の枠、「Git」と「プロンプト」のタブの枠が、並ぶ。見出しは黄色、ボタンは角かっこで囲まれる">
 
 ## 機能
 
