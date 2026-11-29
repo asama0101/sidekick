@@ -26,7 +26,7 @@ const PHRASES = [
 // エンジンの代わりの受け皿。送信された文言を submitted に、ストアの中身を saved に残す。
 function fakeEngine(on: any, entries?: Record<string, unknown>) {
   const submitted: string[] = []
-  const saved = new Map<string, unknown>(Object.entries({ quick: PHRASES, ...entries }))
+  const saved = new Map<string, unknown>(Object.entries({ quick: PHRASES, cmdSeeded: true, ...entries }))
   on('store.get', (_: any, e: any) => ({ value: saved.get(e.key) }))
   on('store.set', (_: any, e: any) => {
     saved.set(e.key, e.value)
@@ -47,7 +47,7 @@ function fakeEngine(on: any, entries?: Record<string, unknown>) {
 const start = ($: any) => $.session.start({ cwd: 'D:/p', surface: 'terminal', interactive: true })
 const send = ($: any, text: string, origin: any = { kind: 'composer' }) => $.prompt.submit({ text, origin })
 // 定型文の一覧は、ふつうの Text。ボタンの label は props にあり、children には入らない。
-const labels = async (ui: any): Promise<string[]> => textsOf(await ui.drawn()).filter(text => !/^[▲▼] /.test(text))
+const labels = async (ui: any): Promise<string[]> => textsOf(await ui.drawn()).filter(text => !/^[▲▼] /.test(text) && !text.startsWith('━━') && !/^\s*━+$/.test(text))
 const open = async ($: any) => {
   const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
   await ui.press({ key: 'tab-quick' })
@@ -413,7 +413,7 @@ test('a phrase that cannot be saved shows a toast; the screen still changes', as
 
 test('adding a duplicate does not write the store again', async ($, on) => {
   let writes = 0
-  on('store.get', () => ({ value: PHRASES }))
+  on('store.get', (_: any, e: any) => ({ value: e.key === 'cmdSeeded' ? true : PHRASES }))
   on('store.set', () => {
     writes++
 

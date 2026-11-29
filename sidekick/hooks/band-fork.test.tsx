@@ -170,7 +170,7 @@ test('a good reply draws the reason under 提案 and the steps, and no goal', as
   await turn($)
   const t = await draw(ui)
   expect(t).not.toContain('🎯 ゴール')
-  expect(t).toContain('💡 提案')
+  expect(t.some(x => x.startsWith('━━ 💡 提案 ━'))).toBe(true)
   expect(t).toContain('案の選択待ち')
   expect(await labels(ui)).toEqual(expect.arrayContaining(['案 A で進めて', '案 B で進めて']))
   await ui.unmount()
@@ -185,7 +185,7 @@ test('broken JSON, isAnswered false, or a throw: no steps, no toast', async ($, 
   for (const id of ['t2', 't3', 't4']) {
     await turn($, id)
     const t = await draw(ui)
-    expect(t).not.toContain('💡 提案')
+    expect(t.some(x => x.includes('💡 提案'))).toBe(false)
     expect(await labels(ui)).not.toContain('案 A で進めて')
   }
   expect(s.requests.length).toBe(4)

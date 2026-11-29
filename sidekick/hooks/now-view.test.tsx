@@ -15,7 +15,7 @@ function find(node: any, pred: (n: Node) => boolean): Node[] {
   return out
 }
 
-const NONE = { running: null, error: null, onInvestigate() {} }
+const NONE = { running: null, agents: [], error: null, onInvestigate() {} }
 
 test('renderNow returns null with nothing running and no error', async () => {
   expect(renderNow(ui, NONE)).toBeNull()
@@ -60,7 +60,17 @@ test('investigatePrompt names the tool and the kind', async () => {
 
 test('control characters in the tool name are removed', async () => {
   const ESC = String.fromCharCode(27)
-  const tree = renderNow(ui, { running: { label: `a${ESC}[31mb`, elapsedMs: null }, error: { tool: `c${ESC}[0md`, kind: 'error' }, onInvestigate() {} })
+  const tree = renderNow(ui, { running: { label: `a${ESC}[31mb`, elapsedMs: null }, agents: [], error: { tool: `c${ESC}[0md`, kind: 'error' }, onInvestigate() {} })
   expect(JSON.stringify(tree)).not.toContain(ESC)
   expect(investigatePrompt({ tool: `c${ESC}[0md`, kind: 'error' })).not.toContain(ESC)
+})
+
+test('each running subagent shows a ⚡ row with its type and elapsed time', async () => {
+  const tree = renderNow(ui, { ...NONE, agents: [{ label: 'Explore', elapsedMs: 130_000 }, { label: 'Plan', elapsedMs: 30_000 }] })
+  expect(textsOf(tree)).toEqual(['⚡ サブエージェント Explore', '2m10s', '⚡ サブエージェント Plan', '0m30s'])
+  expect(labelsOf(tree)).toEqual([])
+})
+
+test('a subagent alone is enough to draw the top section', async () => {
+  expect(renderNow(ui, { ...NONE, agents: [{ label: 'Explore', elapsedMs: 0 }] })).not.toBeNull()
 })

@@ -11,6 +11,8 @@ export type NowArgs = {
   running: { label: string | null; elapsedMs: number | null } | null
   // 直近の停止がエラー・拒否のとき。tool は、そのとき動いていたツール。
   error: { tool: string; kind: StopKind } | null
+  // 動いているサブエージェント。label は種類名、elapsedMs は経過時間。
+  agents: { label: string; elapsedMs: number }[]
   // 渡したときだけ、「止める」ボタンを出す。
   onStop?(): void
   onInvestigate(prompt: string): void
@@ -27,7 +29,7 @@ export function investigatePrompt(e: { tool: string; kind: StopKind }): string {
 export function renderNow(ui: Ui, a: NowArgs) {
   const { Box, Text, Button } = ui
   // 古い版の atom には lastError がなく、undefined で届くことがある。null と同じに扱う。
-  if (a.running == null && a.error == null) {
+  if (a.running == null && a.error == null && a.agents.length === 0) {
     return null
   }
   const clean = stripControl
@@ -45,6 +47,12 @@ export function renderNow(ui: Ui, a: NowArgs) {
           )}
         </Box>
       )}
+      {a.agents.map((agent, i) => (
+        <Box key={`agent-${i}`} gap={2} flexWrap="wrap">
+          <Text color="suggestion">{clean(`${ICONS.running} サブエージェント ${agent.label}`)}</Text>
+          <Text>{formatDuration(agent.elapsedMs)}</Text>
+        </Box>
+      ))}
       {a.error != null && (
         <Box gap={2} flexWrap="wrap">
           <Text color="warning">{clean(`⚠ ${a.error.tool} ${STOP_TEXT[a.error.kind]}`)}</Text>
