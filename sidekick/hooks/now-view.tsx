@@ -67,13 +67,14 @@ export function renderNow(ui: Ui, a: NowArgs) {
               )}
             </Box>
           )}
+          {/* 停止中の行は、実行中の行と同じ位置（サブエージェントの行より上）に出す。 */}
+          {a.idle != null && <Text color={COLORS.muted}>{idleText(a.idle.lastTurn)}</Text>}
           {a.agents.map((agent, i) => (
             <Box key={`agent-${i}`} gap={2} flexWrap="wrap">
               <Text>{clean(`${ICONS.running} サブエージェント ${agent.label}`)}</Text>
               <Text>{formatDuration(agent.elapsedMs)}</Text>
             </Box>
           ))}
-          {a.idle != null && <Text color={COLORS.muted}>{idleText(a.idle.lastTurn)}</Text>}
           {a.error != null && (
             <Box gap={2} flexWrap="wrap">
               <Text color="warning">{clean(`⚠ ${a.error.tool} ${STOP_TEXT[a.error.kind]}`)}</Text>

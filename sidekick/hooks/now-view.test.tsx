@@ -114,3 +114,9 @@ test('止める and 原因を調べて wear square brackets and their colours; t
   const errText = find(find(err, n => n.type === 'Button')[0], n => n.type === 'Text')[0]!
   expect(errText.props.color).toBe('#4fd1b8')
 })
+
+test('the idle row sits above the sub-agent rows, where the running row would be', async () => {
+  const tree = renderNow(ui, { ...NONE, idle: { lastTurn: null }, agents: [{ label: 'Explore', elapsedMs: 0 }] })
+  const t = textsOf(tree)
+  expect(t.findIndex(x => x.startsWith('💤'))).toBeLessThan(t.findIndex(x => x.includes('サブエージェント')))
+})
