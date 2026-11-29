@@ -1,7 +1,8 @@
-// 「提案」の表示。受け取った値を描くだけで、`$` も atom も触らない。
+// 「提案」の表示。黄色の枠で囲む。受け取った値を描くだけで、`$` も atom も触らない。
 import { ICONS } from './band'
+import { renderFrame } from './frame'
 import { stripControl } from './lib'
-import { renderHeading } from './section'
+import { bracket, COLORS } from './theme'
 
 type Ui = { Box: any; Text: any; Button: any }
 
@@ -21,38 +22,35 @@ export function renderSteps(ui: Ui, a: StepsArgs) {
   }
   const clean = stripControl
 
-  return (
-    <Box flexDirection="column">
-      {renderHeading({ Text }, `${ICONS.suggest} 提案`)}
-      {st !== null && <Text>{clean(st.reason)}</Text>}
-      {(st?.items ?? []).map((item, i) => {
-        const best = st?.recommended === i
-        const text = clean(item)
+  return renderFrame(
+    { Box, Text },
+    {
+      title: `${ICONS.suggest} 提案`,
+      accent: true,
+      children: (
+        <Box flexDirection="column">
+          {st !== null && <Text color={COLORS.muted}>{clean(st.reason)}</Text>}
+          {(st?.items ?? []).map((item, i) => {
+            const best = st?.recommended === i
+            const text = clean(item)
 
-        return (
-          <Button key={`band-step-${i}`} plain label={text} onPress={() => a.onPick(i)}>
-            <Text dimColor>{`${i + 1}  `}</Text>
-            <Text bold={best} color="suggestion">
-              {text}
-            </Text>
-            {best && (
-              <Text bold color="success">
-                {' (推奨)'}
-              </Text>
-            )}
-          </Button>
-        )
-      })}
-      {compact.map((item, i) => {
-        const text = clean(item)
+            return (
+              <Button key={`band-step-${i}`} plain label={text} onPress={() => a.onPick(i)}>
+                <Text color={COLORS.button}>{bracket(`${i + 1}  ${text}${best ? ' (推奨)' : ''}`)}</Text>
+              </Button>
+            )
+          })}
+          {compact.map((item, i) => {
+            const text = clean(item)
 
-        return (
-          <Button key={`compact-step-${i}`} plain label={text} onPress={() => a.compact?.onPick(i)}>
-            <Text dimColor>{`${(st?.items.length ?? 0) + i + 1}  `}</Text>
-            <Text color="suggestion">{text}</Text>
-          </Button>
-        )
-      })}
-    </Box>
+            return (
+              <Button key={`compact-step-${i}`} plain label={text} onPress={() => a.compact?.onPick(i)}>
+                <Text color={COLORS.button}>{bracket(`${(st?.items.length ?? 0) + i + 1}  ${text}`)}</Text>
+              </Button>
+            )
+          })}
+        </Box>
+      ),
+    },
   )
 }

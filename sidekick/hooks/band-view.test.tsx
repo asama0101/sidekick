@@ -1,7 +1,7 @@
 import { expect, test } from 'claude-code/testing'
 
 import { renderSteps } from './band-view'
-import { ESC, labelsOf, textsOf } from './test-kit'
+import { buttonFaces, ESC, labelsOf, textsOf } from './test-kit'
 
 // 注入する Box・Text・Button は名前の文字列。描かれた { type, props, children } の木を調べる。
 const ui = { Box: 'Box', Text: 'Text', Button: 'Button' }
@@ -22,10 +22,13 @@ test('no steps draws nothing', async () => {
   expect(draw(null)).toBeNull()
 })
 
-test('the reason and the numbered steps are drawn under a 💡 提案 heading line', async () => {
+test('the reason and the numbered steps are drawn in a yellow frame headed 💡 提案', async () => {
   const tree = draw({ items: ['a', 'b'], reason: 'R', recommended: null })
   const t = textsOf(tree)
-  expect(t.some(x => x.startsWith('━━ 💡 提案 ━'))).toBe(true)
+  expect((tree as Node).props.borderStyle).toBe('round')
+  expect((tree as Node).props.borderColor).toBe('#f4c95d')
+  expect(t[0]).toBe('💡 提案')
+  expect(t.some(x => x.startsWith('━'))).toBe(false)
   expect(t).toContain('R')
   expect(labelsOf(tree)).toEqual(['a', 'b'])
 })
@@ -35,12 +38,9 @@ test('each step is a Button keyed band-step-N, labelled with its text', async ()
   expect(find(tree, n => n.type === 'Button').map(b => b.props.key)).toEqual(['band-step-0', 'band-step-1'])
 })
 
-test('the recommended step is bold and marked (推奨); the others are not', async () => {
+test('the recommended step is marked (推奨) inside its brackets; the others are not', async () => {
   const tree = draw({ items: ['a', 'b'], reason: 'R', recommended: 1 })
-  const marks = (key: string) => find(find(tree, n => n.props?.key === key)[0], n => n.type === 'Text' && n.children.includes(' (推奨)'))
-  expect(marks('band-step-1')).toHaveLength(1)
-  expect(marks('band-step-0')).toHaveLength(0)
-  expect(find(tree, n => n.type === 'Text' && n.props?.bold === true && n.children.includes('b'))).toHaveLength(1)
+  expect(buttonFaces(tree)).toEqual(['[1  a]', '[2  b (推奨)]'])
 })
 
 test('ESC sequences and bidi marks are stripped from the reason and the steps', async () => {
@@ -51,4 +51,12 @@ test('ESC sequences and bidi marks are stripped from the reason and the steps', 
   expect(all.join('')).not.toContain('‮')
   expect(JSON.stringify(tree)).not.toContain('\u001b')
   for (const w of ['s0', 's1', 'reason']) expect(all.some(x => x.includes(w))).toBe(true)
+})
+
+test('step buttons wear square brackets; the recommended mark stays inside; labels and keys are as before', async () => {
+  const tree = draw({ items: ['a', 'b'], reason: 'R', recommended: 1 })
+  expect(buttonFaces(tree)).toEqual(['[1  a]', '[2  b (推奨)]'])
+  expect(labelsOf(tree)).toEqual(['a', 'b'])
+  const compact = draw({ items: ['a'], reason: 'R', recommended: null }, () => {}, undefined, { items: ['x'], onPick() {} })
+  expect(buttonFaces(compact)).toEqual(['[1  a]', '[2  x]'])
 })

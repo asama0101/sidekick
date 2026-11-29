@@ -95,17 +95,18 @@ test('the sections run top to bottom: commands, 提案, 定型文, the tab row, 
   expect(at('"key":"tab-quick"')).toBeLessThan(at('quick-new-'))
 })
 
-test('every section starts with a heading line: 提案, 定型文, and the tab row', async ($, on) => {
-  engine(on, { quick: ['普通の文'], cmdSeeded: true })
+test('every section is a framed box with a heading: コマンド, 提案, 定型文', async ($, on) => {
+  engine(on, { quick: ['/compact', '普通の文'], cmdSeeded: true })
   await start($)
   const ui = await mount($)
   await $.turn.start({ text: 'hi', turnId: 't1' })
   await $.turn.complete(done())
   await settle()
   const t = textsOf(await ui.drawn())
-  expect(t.some(x => x.startsWith('━━ 💡 提案 ━'))).toBe(true)
-  expect(t.some(x => x.startsWith('━━ 定型文 ━'))).toBe(true)
-  expect(t.some(x => x === '━━ ')).toBe(true)
+  for (const heading of ['コマンド', '💡 提案', '定型文']) {
+    expect(t).toContain(heading)
+  }
+  expect(t.some(x => x.startsWith('━━ 💡') || x.startsWith('━━ 定型文'))).toBe(false)
   await ui.unmount()
 })
 

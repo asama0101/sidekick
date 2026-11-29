@@ -2,7 +2,8 @@
 import { OFF_COLOR } from './band'
 import { stripControl } from './lib'
 import { renderMore, shownCount } from './more'
-import { renderHeading } from './section'
+import { renderFrame } from './frame'
+import { bracket, COLORS } from './theme'
 
 type Ui = { Box: any; Text: any; Button: any; Input: any }
 
@@ -14,26 +15,32 @@ export type CommandRowArgs = {
   onRemove(text: string): void
 }
 
-// コマンドの行。1 つずつ、押すと実行するボタンと、消す「×」を並べる。なければ、何も描かない。
+// コマンドの行。枠で囲み、1 つずつ、押すと実行するボタンと、消す「×」を並べる。なければ、何も描かない。
 export function renderCommandRow(ui: Pick<Ui, 'Box' | 'Text' | 'Button'>, a: CommandRowArgs) {
   const { Box, Text, Button } = ui
   if (a.commands.length === 0) {
     return null
   }
 
-  return (
-    <Box gap={2} flexWrap="wrap">
-      {a.commands.map((text, i) => (
-        <Box key={`cmd-box-${i}`} gap={1}>
-          <Button key={`cmd-${i}`} plain label={text} onPress={() => a.onSend(text)}>
-            <Text color="suggestion">{stripControl(text)}</Text>
-          </Button>
-          <Button key={`cmd-del-${i}`} plain label={`${text} を削除`} onPress={() => a.onRemove(text)}>
-            <Text color="error">×</Text>
-          </Button>
+  return renderFrame(
+    { Box, Text },
+    {
+      title: 'コマンド',
+      children: (
+        <Box gap={2} flexWrap="wrap">
+          {a.commands.map((text, i) => (
+            <Box key={`cmd-box-${i}`} gap={1}>
+              <Button key={`cmd-${i}`} plain label={text} onPress={() => a.onSend(text)}>
+                <Text color={COLORS.button}>{bracket(stripControl(text))}</Text>
+              </Button>
+              <Button key={`cmd-del-${i}`} plain label={`${text} を削除`} onPress={() => a.onRemove(text)}>
+                <Text color={COLORS.danger}>{bracket('×')}</Text>
+              </Button>
+            </Box>
+          ))}
         </Box>
-      ))}
-    </Box>
+      ),
+    },
   )
 }
 
@@ -48,45 +55,50 @@ export type PhraseListArgs = {
   onToggleMore(): void
 }
 
-// 「定型文」の見出しと一覧。
+// 「定型文」の枠。見出しと一覧。
 export function renderPhraseList(ui: Pick<Ui, 'Box' | 'Text' | 'Button'>, a: PhraseListArgs) {
   const { Box, Text, Button } = ui
   const { phrases } = a
 
-  return (
-    <Box flexDirection="column" gap={1}>
-      {renderHeading({ Text }, '定型文')}
-      {phrases.length === 0 && <Text dimColor>なし</Text>}
-      {phrases.slice(0, shownCount(phrases.length, a.open)).map((text, i) => (
-        <Box flexDirection="column">
-          <Text>{stripControl(text)}</Text>
-          <Box gap={2}>
-            <Button key={`quick-${i}`} plain label="▶ 送信" onPress={() => a.onSend(text)}>
-              <Text color="suggestion">▶ 送信</Text>
-            </Button>
-            <Button key={`quick-del-${i}`} plain label="× 削除" onPress={() => a.onRemove(text)}>
-              <Text color="error">× 削除</Text>
-            </Button>
-            {/* 順は 送信・削除・上へ・下へ。先頭の「上へ」と末尾の「下へ」は、押せない薄い字で位置を保つ。 */}
-            {i > 0 ? (
-              <Button key={`quick-up-${i}`} plain label="▲ 上へ" onPress={() => a.onMove(text, -1)}>
-                <Text dimColor>▲ 上へ</Text>
-              </Button>
-            ) : (
-              <Text color={OFF_COLOR}>▲ 上へ</Text>
-            )}
-            {i < phrases.length - 1 ? (
-              <Button key={`quick-down-${i}`} plain label="▼ 下へ" onPress={() => a.onMove(text, 1)}>
-                <Text dimColor>▼ 下へ</Text>
-              </Button>
-            ) : (
-              <Text color={OFF_COLOR}>▼ 下へ</Text>
-            )}
-          </Box>
+  return renderFrame(
+    { Box, Text },
+    {
+      title: '定型文',
+      children: (
+        <Box flexDirection="column" gap={1}>
+          {phrases.length === 0 && <Text color={COLORS.muted}>なし</Text>}
+          {phrases.slice(0, shownCount(phrases.length, a.open)).map((text, i) => (
+            <Box flexDirection="column">
+              <Text>{stripControl(text)}</Text>
+              <Box gap={2}>
+                <Button key={`quick-${i}`} plain label="▶ 送信" onPress={() => a.onSend(text)}>
+                  <Text color={COLORS.button}>{bracket('▶ 送信')}</Text>
+                </Button>
+                <Button key={`quick-del-${i}`} plain label="× 削除" onPress={() => a.onRemove(text)}>
+                  <Text color={COLORS.danger}>{bracket('× 削除')}</Text>
+                </Button>
+                {/* 順は 送信・削除・上へ・下へ。先頭の「上へ」と末尾の「下へ」は、押せない暗い字で位置を保つ。 */}
+                {i > 0 ? (
+                  <Button key={`quick-up-${i}`} plain label="▲ 上へ" onPress={() => a.onMove(text, -1)}>
+                    <Text color={COLORS.muted}>{bracket('▲ 上へ')}</Text>
+                  </Button>
+                ) : (
+                  <Text color={OFF_COLOR}>{bracket('▲ 上へ')}</Text>
+                )}
+                {i < phrases.length - 1 ? (
+                  <Button key={`quick-down-${i}`} plain label="▼ 下へ" onPress={() => a.onMove(text, 1)}>
+                    <Text color={COLORS.muted}>{bracket('▼ 下へ')}</Text>
+                  </Button>
+                ) : (
+                  <Text color={OFF_COLOR}>{bracket('▼ 下へ')}</Text>
+                )}
+              </Box>
+            </Box>
+          ))}
+          {renderMore({ Text, Button }, { tab: 'quick', total: phrases.length, open: a.open, onToggle: a.onToggleMore })}
         </Box>
-      ))}
-      {renderMore({ Text, Button }, { tab: 'quick', total: phrases.length, open: a.open, onToggle: a.onToggleMore })}
-    </Box>
+      ),
+    },
   )
 }
 
