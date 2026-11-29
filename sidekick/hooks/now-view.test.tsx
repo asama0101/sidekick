@@ -1,7 +1,7 @@
 import { expect, test } from 'claude-code/testing'
 
 import { investigatePrompt, renderNow } from './now-view'
-import { labelsOf, textsOf } from './test-kit'
+import { buttonFaces, labelsOf, textsOf } from './test-kit'
 
 // 注入する Box・Text・Button は名前の文字列。描かれた { type, props, children } の木を調べる。
 const ui = { Box: 'Box', Text: 'Text', Button: 'Button' }
@@ -15,9 +15,9 @@ function find(node: any, pred: (n: Node) => boolean): Node[] {
   return out
 }
 
-const NONE = { running: null, agents: [], error: null, onInvestigate() {} }
+const NONE = { running: null, agents: [], idle: null, error: null, onInvestigate() {} }
 
-test('renderNow returns null with nothing running and no error', async () => {
+test('renderNow returns null with nothing running, no error and not idle', async () => {
   expect(renderNow(ui, NONE)).toBeNull()
 })
 
@@ -73,4 +73,44 @@ test('each running subagent shows a ⚡ row with its type and elapsed time', asy
 
 test('a subagent alone is enough to draw the top section', async () => {
   expect(renderNow(ui, { ...NONE, agents: [{ label: 'Explore', elapsedMs: 0 }] })).not.toBeNull()
+})
+
+test('idle shows 💤 停止中 with the last turn: duration and tokens', async () => {
+  const tree = renderNow(ui, { ...NONE, idle: { lastTurn: { durationMs: 102_000, tokens: 18_000 } } })
+  expect(textsOf(tree)).toContain('💤 停止中  直近 1m42s  18k tokens')
+})
+
+test('idle with no last turn shows 💤 停止中 only, also when the atom came from an older version (undefined)', async () => {
+  expect(textsOf(renderNow(ui, { ...NONE, idle: { lastTurn: null } }))).toEqual(['💤 停止中'])
+  expect(textsOf(renderNow(ui, { ...NONE, idle: { lastTurn: undefined as any } }))).toEqual(['💤 停止中'])
+})
+
+test('a zero duration and zero tokens are left out of the idle row', async () => {
+  const t = textsOf(renderNow(ui, { ...NONE, idle: { lastTurn: { durationMs: 0, tokens: 0 } } })).join(' ')
+  expect(t).toBe('💤 停止中')
+  const onlyTokens = textsOf(renderNow(ui, { ...NONE, idle: { lastTurn: { durationMs: 0, tokens: 5_000 } } })).join(' ')
+  expect(onlyTokens).toBe('💤 停止中  5k tokens')
+})
+
+test('the frame is yellow while something runs and dark teal otherwise', async () => {
+  const running = renderNow(ui, { ...NONE, running: { label: 'Bash', elapsedMs: 0 } }) as Node
+  expect(running.props.borderStyle).toBe('round')
+  expect(running.props.borderColor).toBe('#f4c95d')
+  const agent = renderNow(ui, { ...NONE, agents: [{ label: 'Explore', elapsedMs: 0 }] }) as Node
+  expect(agent.props.borderColor).toBe('#f4c95d')
+  const idle = renderNow(ui, { ...NONE, idle: { lastTurn: null } }) as Node
+  expect(idle.props.borderColor).toBe('#4a6b64')
+})
+
+test('止める and 原因を調べて wear square brackets and their colours; the labels stay as they were', async () => {
+  const stop = renderNow(ui, { ...NONE, running: { label: 'Bash', elapsedMs: 0 }, onStop() {} })
+  expect(buttonFaces(stop)).toEqual(['[■ 止める]'])
+  expect(labelsOf(stop)).toEqual(['■ 止める'])
+  const stopText = find(find(stop, n => n.type === 'Button')[0], n => n.type === 'Text')[0]!
+  expect(stopText.props.color).toBe('#ff8a80')
+  const err = renderNow(ui, { ...NONE, error: { tool: 'Bash', kind: 'error' } })
+  expect(buttonFaces(err)).toEqual(['[▶ 原因を調べて]'])
+  expect(labelsOf(err)).toEqual(['▶ 原因を調べて'])
+  const errText = find(find(err, n => n.type === 'Button')[0], n => n.type === 'Text')[0]!
+  expect(errText.props.color).toBe('#4fd1b8')
 })

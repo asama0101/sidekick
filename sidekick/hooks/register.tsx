@@ -48,6 +48,8 @@ const band = atom(
     turnId: null as string | null,
     // 直近に動いていたツールの名前と、直近の停止がエラー・拒否のときの記録（パネル上部の欄に出す）。
     lastTool: null as string | null,
+    // 直近のターンの所要時間とトークン数（上部の欄の「停止中」に出す）。
+    lastTurn: null as { durationMs: number; tokens: number } | null,
     // 動いているサブエージェント（id は agentId）。
     agents: [] as { id: string; label: string; startedAt: number }[],
     lastError: null as { tool: string; kind: StopKind } | null,
@@ -625,7 +627,7 @@ export const register: Register = on => {
     if (e.agentId === undefined) {
       const stop = e.reason === 'answer' ? null : e.reason
       // 自分で止めた（aborted）ときは、原因を調べる対象ではないので、記録しない。
-      await update($, band, b => ({ ...b, state: 'stopped' as const, lastError: stop === 'error' || stop === 'refusal' ? { tool: b.lastTool ?? 'ツール', kind: stop } : null }))
+      await update($, band, b => ({ ...b, state: 'stopped' as const, lastTurn: { durationMs: e.durationMs, tokens: (e.usage?.input_tokens ?? 0) + (e.usage?.output_tokens ?? 0) }, lastError: stop === 'error' || stop === 'refusal' ? { tool: b.lastTool ?? 'ツール', kind: stop } : null }))
     }
     refetch($)
     const out = await next(e)
@@ -801,6 +803,7 @@ export const register: Register = on => {
         {renderNow({ Box, Text, Button }, {
           running: b.state === 'running' ? { label: toolLabel(b.run), elapsedMs: b.run.startedAt !== null ? now - b.run.startedAt : null } : null,
           agents: b.agents.map(agent => ({ label: agent.label, elapsedMs: now - agent.startedAt })),
+          idle: b.state === 'running' ? null : { lastTurn: b.lastTurn },
           error: b.state === 'running' ? null : b.lastError,
           onStop: () => void stopTurn($),
           onInvestigate: text => void sendQuick($, text),

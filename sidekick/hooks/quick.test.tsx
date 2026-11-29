@@ -47,7 +47,7 @@ function fakeEngine(on: any, entries?: Record<string, unknown>) {
 const start = ($: any) => $.session.start({ cwd: 'D:/p', surface: 'terminal', interactive: true })
 const send = ($: any, text: string, origin: any = { kind: 'composer' }) => $.prompt.submit({ text, origin })
 // 定型文の一覧は、ふつうの Text。ボタンの label は props にあり、children には入らない。
-const labels = async (ui: any): Promise<string[]> => textsOf(await ui.drawn()).filter(text => !/^[▲▼] /.test(text) && !text.startsWith('━━') && !/^\s*━+$/.test(text))
+const labels = async (ui: any): Promise<string[]> => textsOf(await ui.drawn()).filter(text => !/^[▲▼] /.test(text) && !text.startsWith('━━') && !text.startsWith('💤') && !/^\s*━+$/.test(text))
 const open = async ($: any) => {
   const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
   await ui.press({ key: 'tab-quick' })
