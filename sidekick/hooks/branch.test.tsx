@@ -339,6 +339,12 @@ test('nextOf: no button for other branches or the default branch; the merge stag
   expect(nextOf(rowOf({ ...F0, dirty: null }))).toBe(null)
 })
 
+test('nextOf: 削除 is offered for a merged branch that is not checked out; other stages are not', async () => {
+  const merged = { ...F0, pr: pr({ state: 'MERGED', mergedAt: '2026-11-05T14:00:00+09:00' }), tags: { known: true, latestAt: '2026-11-05T15:00:00+09:00' } }
+  expect(nextOf(rowOf(merged, false))?.prompt).toBe('マージ済みの作業ブランチ「feat/x」を削除してください')
+  expect(nextOf(rowOf(merged, false, 'default'))).toBe(null)
+})
+
 test('nextOf: no commit for a merged branch, no push when origin is ahead, no PR when push is unknown', async () => {
   expect(nextOf(rowOf({ ...F0, dirty: true, pr: pr({ state: 'MERGED' }) }))).toBe(null)
   expect(nextOf(rowOf({ ...BARE, ahead: 2, originDiff: { ahead: 0, behind: 1 } }))).toBe(null)

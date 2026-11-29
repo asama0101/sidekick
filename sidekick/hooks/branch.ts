@@ -329,7 +329,7 @@ export function parseRemotes(stdout: string): Remote[] {
   return found
 }
 
-// 「次へ進む」ボタン。いまチェックアウトしているブランチの「今」が commit・push・PR・削除のとき、その段階の行に出す。
+// 「次へ進む」ボタン。いまチェックアウトしているブランチの「今」が commit・push・PR・削除のとき（削除は、ほかのブランチも）、その段階の行に出す。
 // 押すと、prompt を Claude に送る（確認は挟まない）。マージとレビューは人の番なので、マージの段階のボタンは「マージしたと伝える」だけ。
 export type Next = {
   // 同じ状態では同じ値。状態が進む（段階か commit 数が変わる）と変わる。二度押しを止める目印。
@@ -340,7 +340,8 @@ export type Next = {
 }
 
 export function nextOf(row: BranchRow, base: string | null = null): Next | null {
-  if (!row.isCurrent || row.kind === 'default') {
+  // 削除だけは、いま checkout していないブランチにも出す（マージ後に既定ブランチへ戻ると、作業ブランチは「いまのブランチ」でなくなるため）。
+  if (row.kind === 'default' || (!row.isCurrent && row.now.id !== 8)) {
     return null
   }
   // 依頼文は名前を「」で囲む。名前に「」や改行があると、囲みを破って文を足せるので、ボタンを出さない。
