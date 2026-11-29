@@ -545,13 +545,13 @@ test('next button: editing offers commit', async ($, on) => {
   await ui.unmount()
 })
 
-test('next button: a branch that is not the current one has no button', async ($, on) => {
+test('next button: a branch that is not the current one has no button, except 削除 for a merged one', async ($, on) => {
   const e = engine(on)
   await start($)
   const ui = await open($, e.calls)
   await ui.press({ key: 'branch-docs/b' })
   await flush()
-  expect(await ui.find({ key: 'git-next' })).toBeUndefined()
+  expect((await ui.find({ key: 'git-next' }))?.props.label).toBe('▶ ブランチを削除')
   await ui.unmount()
 })
 

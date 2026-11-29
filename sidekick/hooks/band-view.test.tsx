@@ -43,6 +43,11 @@ test('the recommended step is marked (推奨) inside its brackets; the others ar
   expect(buttonFaces(tree)).toEqual(['[1  a]', '[2  b (推奨)]'])
 })
 
+test('a recommendation adds an おすすめは N line; none when there is no recommendation', async () => {
+  expect(textsOf(draw({ items: ['a', 'b'], reason: 'R', recommended: 1 }))).toContain('おすすめは 2')
+  expect(textsOf(draw({ items: ['a', 'b'], reason: 'R', recommended: null })).join('')).not.toContain('おすすめ')
+})
+
 test('ESC sequences and bidi marks are stripped from the reason and the steps', async () => {
   const bad = (s: string) => `${ESC}[31m${s}${ESC}[0m‮`
   const tree = draw({ items: [bad('s0'), bad('s1')], reason: bad('reason'), recommended: 0 })

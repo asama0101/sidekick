@@ -30,13 +30,20 @@ export function renderSteps(ui: Ui, a: StepsArgs) {
       children: (
         <Box flexDirection="column">
           {st !== null && <Text color={COLORS.muted}>{clean(st.reason)}</Text>}
+          {st?.recommended != null && st.items[st.recommended] !== undefined && (
+            <Text bold color={COLORS.head}>{`おすすめは ${st.recommended + 1}`}</Text>
+          )}
           {(st?.items ?? []).map((item, i) => {
             const best = st?.recommended === i
             const text = clean(item)
 
             return (
               <Button key={`band-step-${i}`} plain label={text} onPress={() => a.onPick(i)}>
-                <Text bold={best} color={COLORS.button}>{bracket(`${i + 1}  ${text}${best ? ' (推奨)' : ''}`)}</Text>
+                <Text bold={best} color={COLORS.button}>
+                  {`[${i + 1}  ${text}`}
+                  {best && <Text bold color={COLORS.head}>{' (推奨)'}</Text>}
+                  {']'}
+                </Text>
               </Button>
             )
           })}
