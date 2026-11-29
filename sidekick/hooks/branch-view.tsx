@@ -1,5 +1,6 @@
 // 「ブランチ」タブの表示。Snapshot を文字で描くだけで、git も gh も呼ばない。
 import { ICONS } from './band'
+import { bracket, COLORS } from './theme'
 import { nextOf, releaseKey, tidyUrl } from './branch'
 import { renderMore, shownCount } from './more'
 import type { BranchRow, Kind, Next, Stage } from './branch'
@@ -227,13 +228,13 @@ export function renderBranchTab(ui: Ui, a: Args) {
                   <Text dimColor>{release.label}</Text>
                 ) : (
                   <Button key="git-release" plain label={release.label} onPress={() => a.onNext(release)}>
-                    <Text bold color="suggestion">
-                      {release.label}
+                    <Text bold color={COLORS.button}>
+                      {bracket(release.label)}
                     </Text>
                   </Button>
                 )}
                 <Button key="git-release-skip" plain label="今はしない" onPress={() => a.release.onSkip(release.key)}>
-                  <Text>今はしない</Text>
+                  <Text color={COLORS.muted}>{bracket('今はしない')}</Text>
                 </Button>
               </Box>
             </Box>
@@ -258,15 +259,15 @@ export function renderBranchTab(ui: Ui, a: Args) {
                 {isNow && chosen.now.id === MERGE_STAGE && prLink !== null && <Text>{linkOf(Link, prLink.text, prLink.href)}</Text>}
                 {isNow && chosen.now.id === RELEASE_STAGE && next !== null && (
                   <Button key="git-stage-release-skip" plain label="今はしない" onPress={() => a.release.onSkip(releaseKey(snap.release))}>
-                    <Text>今はしない</Text>
+                    <Text color={COLORS.muted}>{bracket('今はしない')}</Text>
                   </Button>
                 )}
                 {isNow && next !== null && (a.busy ? (
                   <Text dimColor>{next.label}</Text>
                 ) : (
                   <Button key="git-next" plain label={next.label} onPress={() => a.onNext(next)}>
-                    <Text bold color="suggestion">
-                      {next.label}
+                    <Text bold color={COLORS.button}>
+                      {bracket(next.label)}
                     </Text>
                   </Button>
                 ))}

@@ -526,6 +526,7 @@ test('next button: the current branch gets a button on its 今 row; pressing it 
   await start($)
   const ui = await open($, e.calls)
   expect(JSON.stringify(await ui.find({ key: 'git-next' }))).toContain('▶ push する')
+  expect(JSON.stringify(await ui.find({ key: 'git-next' }))).toContain('[▶ push する]')
   await ui.press({ key: 'git-next' })
   await ui.press({ key: 'git-next' })
   await flush()

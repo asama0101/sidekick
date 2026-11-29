@@ -120,7 +120,7 @@ export function renderPromptTab(ui: Ui, a: PromptTabArgs) {
       {/* 文を足すと key が変わって作り直され、入力欄が空になる。足せなかったとき（空・重複）は、入力した文が残る。 */}
       <Input key={`quick-new-${a.total}`} placeholder="新しい定型文を入力して Enter（/ で始めると、コマンドの行に出る）" submitLabel="追加" onSubmit={(value: string) => a.onAdd(value)} />
       <Button key="recent-toggle" plain label={recentLabel} onPress={() => a.recent.onToggleOpen()}>
-        <Text color="suggestion">{recentLabel}</Text>
+        <Text color={COLORS.button}>{bracket(recentLabel)}</Text>
       </Button>
       {a.recent.open && a.recent.body}
     </Box>

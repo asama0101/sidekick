@@ -1,6 +1,7 @@
 // 「履歴」タブの表示。受け取った値を描くだけで、`$` も atom も触らない。
 import { renderMore, shownCount } from './more'
 import { preview, stripControl } from './lib'
+import { bracket, COLORS } from './theme'
 
 type Ui = { Box: any; Text: any; Button: any }
 
@@ -37,10 +38,10 @@ export function renderHistoryTab(ui: Ui, a: HistoryArgs) {
               <Text>{`${n}. ${isOpen ? stripControl(text) : preview(text)}`}</Text>
               <Box gap={2}>
                 <Button key={`history-${n}`} plain label={`${mark} ${word}`} onPress={() => a.onToggleFull(n)}>
-                  <Text color="suggestion">{`${mark} ${word}`}</Text>
+                  <Text color={COLORS.muted}>{bracket(`${mark} ${word}`)}</Text>
                 </Button>
                 <Button key={`history-add-${n}`} plain label="＋ 定型文に追加" onPress={() => a.onAddQuick(text)}>
-                  <Text color="suggestion">＋ 定型文に追加</Text>
+                  <Text color={COLORS.button}>{bracket('＋ 定型文に追加')}</Text>
                 </Button>
               </Box>
             </Box>
