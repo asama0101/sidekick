@@ -53,6 +53,9 @@ function engine(on: any, placed = true) {
   on('session.start', (_: any, e: any) => ({ cwd: e.cwd }))
   on('ui.open', () => ({ value: { isPlaced: true } }))
   on('ui.panes', () => ({ value: [{ id: 'sidekick', isPlaced: placed }] }))
+  // 保存先は空（定型文は、この試験の対象ではない）。
+  on('store.get', () => ({ value: undefined }))
+  on('store.set', () => ({ value: undefined }))
   on('session.cwd', () => {
     cfg.onCwd?.()
 
@@ -180,6 +183,8 @@ test('when a refresh throws, the user is told once instead of the tab silently s
   on('session.start', (_: any, e: any) => ({ cwd: e.cwd }))
   on('ui.open', () => ({ value: { isPlaced: true } }))
   on('ui.panes', () => ({ value: [{ id: 'sidekick', isPlaced: true }] as any }))
+  on('store.get', () => ({ value: undefined }))
+  on('store.set', () => ({ value: undefined }))
   on('session.cwd', () => {
     throw new Error('boom')
   })

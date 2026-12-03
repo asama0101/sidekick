@@ -44,6 +44,9 @@ function engine(on: any) {
   on('session.start', (_: any, e: any) => ({ cwd: e.cwd }))
   on('ui.open', () => ({ value: { isPlaced: true } }))
   on('ui.panes', () => ({ value: [{ id: 'sidekick', isPlaced: true }] }))
+  // 保存先は空（定型文は、この試験の対象ではない）。
+  on('store.get', () => ({ value: undefined }))
+  on('store.set', () => ({ value: undefined }))
   on('session.cwd', () => ({ value: 'D:/p' }))
   on('clock.every', () => ({ deny: 'test: no timers' }))
   // fork の時間切れ（30 秒）の待ちは、wake を呼ぶまで返さない。ほかの待ちはすぐ返す。
