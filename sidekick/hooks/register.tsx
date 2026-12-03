@@ -97,8 +97,67 @@ const TABS: readonly { id: Tab; label: string }[] = [
 let storeChain: Promise<void> = Promise.resolve()
 let storeStale = false
 
+// 読めなかった知らせを、続けて出さないための印。読めたら戻す。
+let quickFailShown = false
+
+// 定型文を保存先から読むだけ（書かない）。描画の中からも呼べる（描画の中では、状態を書けない）。
+// 取得が例外なら、知らせて null。保存された値が不正なときは、未保存と同じ（空の一覧）にする。
+async function fetchQuick($: any): Promise<{ list: string[]; seeded: boolean } | null> {
+  try {
+    const raw = await $.store.get(STORE_KEY)
+    const seeded = await $.store.get(SEED_STORE_KEY)
+    quickFailShown = false
+
+    return { list: parseQuick(raw) ?? [...DEFAULT_QUICK], seeded: seeded === true }
+  } catch {
+    if (!quickFailShown) {
+      quickFailShown = true
+      void Promise.resolve()
+        .then(() => $.ui.toast('定型文を読み込めませんでした（取得に失敗）'))
+        .catch(() => {})
+    }
+
+    return null
+  }
+}
+
+// 定型文を保存先から読んで、atom に反映する。描画の中からは呼べない（session.start とボタンの処理から呼ぶ）。
+// 読めて反映できたら true。読めなければ false（atom は変えない）。
+async function loadQuick($: any): Promise<boolean> {
+  const got = await fetchQuick($)
+  if (got === null) {
+    return false
+  }
+  let { list } = got
+  // /compact と /clear は、最初の 1 回だけ足す。あとで消しても、足し直さない。
+  if (!got.seeded) {
+    list = [...SEED_COMMANDS.filter(c => !list.includes(c)), ...list]
+    try {
+      await $.store.set(STORE_KEY, list)
+      await $.store.set(SEED_STORE_KEY, true)
+    } catch {
+      // 保存できなくても、画面には出す（次のセッションで、もう一度足す）。
+    }
+  }
+  try {
+    await update($, quick, () => list)
+  } catch {
+    // 画面を更新できなくても、次に押したときに、もう一度読む。
+  }
+
+  return true
+}
+
 async function saveQuick($: any, change: (list: string[]) => string[]) {
   clearGuard.reset()
+  // 一覧が空で、保存先も読めないときは、空の一覧で保存先を上書きしないように、何も変えない。
+  if ((await read($, quick)).length === 0 && !(await loadQuick($))) {
+    void Promise.resolve()
+      .then(() => $.ui.toast('定型文を読み込めていないため、変更できません'))
+      .catch(() => {})
+
+    return
+  }
   let before: string[] = []
   let next: string[] = []
   await update($, quick, list => {
@@ -694,22 +753,7 @@ export const register: Register = on => {
       // タイマーを作れなくても、ツール実行後の更新と、タブを押したときの更新は動く。
     }
     void $.ui.open({ id: PANE, title: 'Sidekick' }).catch(() => {})
-    try {
-      let list = parseQuick(await $.store.get(STORE_KEY)) ?? [...DEFAULT_QUICK]
-      // /compact と /clear は、最初の 1 回だけ足す。あとで消しても、足し直さない。
-      if ((await $.store.get(SEED_STORE_KEY)) !== true) {
-        list = [...SEED_COMMANDS.filter(c => !list.includes(c)), ...list]
-        try {
-          await $.store.set(STORE_KEY, list)
-          await $.store.set(SEED_STORE_KEY, true)
-        } catch {
-          // 保存できなくても、画面には出す（次のセッションで、もう一度足す）。
-        }
-      }
-      await update($, quick, () => list)
-    } catch {
-      // 保存した定型文を読めなくても、初期値で動く。
-    }
+    await loadQuick($)
     try {
       const skips = parseSkips(await $.store.get(SKIP_STORE_KEY))
       await update($, releaseSkip, () => skips)
@@ -759,7 +803,12 @@ export const register: Register = on => {
     const u = await read($, usageView)
     const opened = await read($, more)
     const toggleMore = (id: 'quick' | 'history' | 'git') => void (clearGuard.reset(), update($, more, v => ({ ...v, [id]: !v[id] })).catch(() => {}))
-    const allPhrases = await read($, quick)
+    // 一覧が空のときは、保存先を読み直す（session.start で読めなかったときの保険）。
+    // 描画の中では状態を書けないので、読むだけ。atom へは、ボタンを押したときに反映する。
+    let allPhrases = await read($, quick)
+    if (allPhrases.length === 0) {
+      allPhrases = (await fetchQuick($))?.list ?? allPhrases
+    }
     const { commands, texts } = splitPhrases(allPhrases)
     let body
     if (current === 'git') {

@@ -19,6 +19,9 @@ const PANE = {
 function fakeEngine(on: any) {
   on('prompt.submit', (_: any, e: any) => ({ text: e.text }))
   on('session.cwd', () => ({ value: 'D:/p' }))
+  // 保存先は空（読めないと、定型文の追加を受け付けないため）。
+  on('store.get', () => ({ value: undefined }))
+  on('store.set', () => ({ value: undefined }))
 }
 
 const send = ($: any, text: string) => $.prompt.submit({ text, origin: { kind: 'composer' } })
