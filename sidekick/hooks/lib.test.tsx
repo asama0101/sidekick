@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-import { createClearGuard, moveQuickInGroup, parseSlash, splitPhrases } from './lib'
+import { addHistory, createClearGuard, moveQuickInGroup, parseSlash, splitPhrases } from './lib'
 
 test('parseSlash splits /command and its arguments; anything else is null', async () => {
   expect(parseSlash('/compact')).toEqual({ command: 'compact', args: '' })
@@ -66,4 +66,13 @@ test('moveQuickInGroup swaps a phrase with the nearest neighbour of the same gro
   expect(moveQuickInGroup(list, 'a', -1)).toEqual(list)
   expect(moveQuickInGroup(list, 'c', 1)).toEqual(list)
   expect(moveQuickInGroup(list, 'zzz', 1)).toEqual(list)
+})
+
+test('addHistory appends, and drops the oldest once past 200', async () => {
+  expect(addHistory(['a'], 'b')).toEqual(['a', 'b'])
+  const full = Array.from({ length: 200 }, (_, i) => `p${i}`)
+  const next = addHistory(full, 'new')
+  expect(next).toHaveLength(200)
+  expect(next[0]).toBe('p1')
+  expect(next[199]).toBe('new')
 })

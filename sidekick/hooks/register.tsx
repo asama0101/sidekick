@@ -12,7 +12,7 @@ import { cachedEffort, forgetEffort } from './effort'
 import { collect, collectLight, enrich, replaceIfSame } from './git'
 import type { Run, Snapshot } from './git'
 import { renderHistoryTab } from './history-view'
-import { DEFAULT_QUICK, addQuick, createClearGuard, moveQuickInGroup, addSkip, parseQuick, parseSkips, parseSlash, removeQuick, splitPhrases } from './lib'
+import { DEFAULT_QUICK, addHistory, addQuick, createClearGuard, moveQuickInGroup, addSkip, parseQuick, parseSkips, parseSlash, removeQuick, splitPhrases } from './lib'
 import { renderCommandRow, renderPhraseList, renderPromptTab } from './quick-view'
 import { renderFrame } from './frame'
 import { bracket, COLORS } from './theme'
@@ -445,7 +445,7 @@ async function pickStep($: any, i: number) {
     () => {
       // 自分の prompt.submit のフックが受けなかったときは、ここで履歴に載せる（二重には載せない）。
       if (takeStepSent(s.text)) {
-        void update($, history, list => [...list, s.text]).catch(() => {})
+        void update($, history, list => addHistory(list, s.text)).catch(() => {})
       }
     },
     () => {
@@ -479,7 +479,7 @@ const clearGuard = createClearGuard(Date.now)
 // コマンドとして実行した文を、ユーザーが送った文として扱う。
 async function noteUserSend($: any, text: string) {
   if (text.trim() !== '') {
-    await update($, history, list => [...list, text]).catch(() => {})
+    await update($, history, list => addHistory(list, text)).catch(() => {})
   }
   await update($, band, b => ({ ...b, steps: [], recommended: null })).catch(() => {})
   if (forkGuard.id !== null) {
@@ -584,7 +584,7 @@ async function pressNext($: any, next: Next) {
   $.prompt.submit({ text: next.prompt }).then(
     () => {
       if (takeStepSent(next.prompt)) {
-        void update($, history, list => [...list, next.prompt]).catch(() => {})
+        void update($, history, list => addHistory(list, next.prompt)).catch(() => {})
       }
     },
     () => {
@@ -779,7 +779,7 @@ export const register: Register = on => {
       if (e.origin?.kind === 'plugin') {
         takeStepSent(e.text)
       }
-      await update($, history, list => [...list, e.text])
+      await update($, history, list => addHistory(list, e.text))
     }
     // 自分の fork は prompt.submit を通らないので、fork の最中の送信は、どの送信元でも本物のターンの始まり。
     if (forkGuard.id !== null && (e as { agentId?: unknown }).agentId === undefined) {
