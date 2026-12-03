@@ -140,7 +140,8 @@ async function loadQuick($: any): Promise<boolean> {
     }
   }
   try {
-    await update($, quick, () => list)
+    // 読んでいる間に、先の操作が一覧を作っていたら、それを残す（保存先の古い一覧で、巻き戻さない）。
+    await update($, quick, current => (current.length === 0 ? list : current))
   } catch {
     // 画面を更新できなくても、次に押したときに、もう一度読む。
   }

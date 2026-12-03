@@ -17,7 +17,9 @@ const PANE = {
 } as const
 
 // failGets: 先頭から何回、store.get が例外を投げるか（Infinity で、いつも）。
+// slow.on を true にすると、store.get の返事が 20 ms 遅れる（続けて押したとき、2 回目も「空」と見えるように）。
 function fakeEngine(on: any, entries: Record<string, unknown>, failGets = 0) {
+  const slow = { on: false }
   const saved = new Map<string, unknown>(Object.entries(entries))
   const toasts: string[] = []
   let gets = 0
@@ -25,6 +27,10 @@ function fakeEngine(on: any, entries: Record<string, unknown>, failGets = 0) {
     gets += 1
     if (gets <= failGets) {
       throw new Error('store unavailable')
+    }
+
+    if (slow.on) {
+      return new Promise(resolve => setTimeout(() => resolve({ value: saved.get(e.key) }), 20))
     }
 
     return { value: saved.get(e.key) }
@@ -42,7 +48,7 @@ function fakeEngine(on: any, entries: Record<string, unknown>, failGets = 0) {
   on('session.start', (_: any, e: any) => ({ cwd: e.cwd }))
   on('ui.open', () => ({ value: { isPlaced: true } }))
 
-  return { saved, toasts }
+  return { saved, toasts, slow }
 }
 
 const start = ($: any) => $.session.start({ cwd: 'D:/p', surface: 'terminal', interactive: true })
@@ -97,5 +103,15 @@ test('a failure that keeps happening is announced once', async ($, on) => {
   await ui.press({ key: 'tab-git' })
   await ui.press({ key: 'tab-quick' })
   expect(toasts.filter(t => t.startsWith('定型文を読み込めませんでした'))).toHaveLength(1)
+  await ui.unmount()
+})
+
+test('two presses while the list is still empty do not undo each other', async ($, on) => {
+  const { saved, slow } = fakeEngine(on, { quick: ['x', 'y', 'z'], cmdSeeded: true })
+  const ui = await open($)
+  slow.on = true
+  await Promise.all([ui.press({ key: 'quick-del-0' }), ui.press({ key: 'quick-del-1' })])
+  await new Promise(resolve => setTimeout(resolve, 200))
+  expect(saved.get('quick')).toEqual(['z'])
   await ui.unmount()
 })
