@@ -1,6 +1,6 @@
 {
   "name": "sidekick",
-  "version": "0.3.9",
+  "version": "0.3.10",
   "description": "statusline（2 行）と、サイドパネル（プロンプト・Git・実行中の欄・提案）、入力欄の上のパネル開閉ボタンを出す mod。",
   "types": "./types/index.d.ts"
 }
