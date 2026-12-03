@@ -39,6 +39,13 @@ export function parseQuick(raw: unknown): string[] | null {
   return [...raw]
 }
 
+// 送ったプロンプトの履歴に残す数。超えたら古いほうから捨てる（増え続けて、描画が重くならないように）。
+const HISTORY_KEEP = 200
+
+export function addHistory(list: readonly string[], text: string): string[] {
+  return [...list, text].slice(-HISTORY_KEEP)
+}
+
 // 「今はしない」の目印を残す数。古い状態の目印は二度と一致しないので、新しいほうだけ残す。
 const SKIP_KEEP = 20
 
