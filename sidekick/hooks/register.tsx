@@ -14,7 +14,7 @@ import type { Run, Snapshot } from './git'
 import { renderHistoryTab } from './history-view'
 import { DEFAULT_QUICK, addHistory, addQuick, createClearGuard, moveQuickInGroup, addSkip, parseQuick, parseSkips, parseSlash, removeQuick, splitPhrases } from './lib'
 import { renderCommandRow, renderPhraseList, renderPromptTab } from './quick-view'
-import { renderFrame } from './frame'
+import { renderFrame, thicken } from './frame'
 import { bracket, COLORS } from './theme'
 import { around, createRefresher, ghDelayMs, wantsGh } from './refresh'
 import { renderStatusLine } from './statusline'
@@ -858,7 +858,7 @@ export const register: Register = on => {
 
     const now = Date.now()
 
-    return (
+    const tree = (
       <Box flexDirection="column" paddingX={1} gap={1}>
         {renderNow({ Box, Text, Button }, {
           running: b.state === 'running' ? { label: toolLabel(b.run), elapsedMs: b.run.startedAt !== null ? now - b.run.startedAt : null } : null,
@@ -910,6 +910,8 @@ export const register: Register = on => {
         })}
       </Box>
     )
+
+    return thicken(tree)
   })
 
   // statusline: 設定の statusLine コマンドの出力（あれば）の下に、2 行を足す。

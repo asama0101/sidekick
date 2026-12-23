@@ -10,7 +10,7 @@ export const COLORS = {
   // 押せないもの・補足。
   muted: 'inactive',
   // 通常の枠線。
-  frame: 'promptBorder',
+  frame: 'inactive',
   // 開いているタブの帯（暗い青緑）。明るい黄色の帯は、まぶしいため使わない。
   tabBand: '#2f4d47',
   // 帯の上の字。帯の色は固定なので、字も固定にする。
