@@ -105,12 +105,12 @@ test('the phrase is plain text; actions are borderless words on the next line, w
   const send = JSON.stringify(await ui.find({ key: 'quick-1' }))
   expect(send).toContain('"plain":true')
   expect(send).not.toContain('"variant"')
-  expect(send).toContain('"color":"#4fd1b8"')
+  expect(send).toContain('"color":"suggestion"')
   expect(send).toContain('"children":["[▶ 送信]"]')
   const del = JSON.stringify(await ui.find({ key: 'quick-del-1' }))
   expect(del).toContain('"plain":true')
   // 削除は、記号も言葉も赤（薄くしない）。
-  expect(del).toContain('"color":"#ff8a80"')
+  expect(del).toContain('"color":"error"')
   expect(del).toContain('"children":["[× 削除]"]')
   expect(del).not.toContain('"dimColor"')
   // 定型文の一覧は縦並びで、項目の間に空行（gap 1）がある。
@@ -279,8 +279,8 @@ test('the first phrase has no ▲ and the last has no ▼; the others have both'
   expect(down).toContain('"children":["[▼ 下へ]"]')
   // 並び替えは、送信・削除より目立たないように、灰色で出す。青緑は使わない。
   for (const move of [up, down]) {
-    expect(move).toContain('"color":"#8d9d99"')
-    expect(move).not.toContain('#4fd1b8')
+    expect(move).toContain('"color":"inactive"')
+    expect(move).not.toContain('suggestion')
   }
   // 4 つの操作は、同じ段にある。
   const tree = await ui.drawn()
@@ -459,7 +459,7 @@ test('the command row is a framed box headed コマンド; each command and its 
   expect(textsOf(tree)[0]).toBe('コマンド')
   expect(buttonFaces(tree)).toEqual(['[/compact]', '[×]', '[/clear]', '[×]'])
   const colours = findAll(tree, n => n.type === 'Button').map(b => findAll(b, n => n.type === 'Text')[0]!.props.color)
-  expect(colours).toEqual(['#4fd1b8', '#ff8a80', '#4fd1b8', '#ff8a80'])
+  expect(colours).toEqual(['suggestion', 'error', 'suggestion', 'error'])
   expect(renderCommandRow(pure, { commands: [], onSend: noop, onRemove: noop })).toBeNull()
 })
 
@@ -470,7 +470,7 @@ test('the phrase list is a framed box headed 定型文; 送信 is teal, 削除 r
   expect(buttonFaces(tree)).toEqual(['[▶ 送信]', '[× 削除]', '[▼ 下へ]', '[▶ 送信]', '[× 削除]', '[▲ 上へ]'])
   expect(textsOf(tree)).toEqual(expect.arrayContaining(['[▲ 上へ]', '[▼ 下へ]']))
   const colour = (face: string) => findAll(tree, n => n.type === 'Button').filter(b => findAll(b, n => n.type === 'Text')[0]!.children.join('') === face).map(b => findAll(b, n => n.type === 'Text')[0]!.props.color)
-  expect(colour('[▶ 送信]')).toEqual(['#4fd1b8', '#4fd1b8'])
-  expect(colour('[× 削除]')).toEqual(['#ff8a80', '#ff8a80'])
-  expect(colour('[▼ 下へ]')).toEqual(['#8d9d99'])
+  expect(colour('[▶ 送信]')).toEqual(['suggestion', 'suggestion'])
+  expect(colour('[× 削除]')).toEqual(['error', 'error'])
+  expect(colour('[▼ 下へ]')).toEqual(['inactive'])
 })

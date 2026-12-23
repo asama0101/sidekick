@@ -109,7 +109,7 @@ test('the prompt is plain text; actions are borderless words on the next line, w
   // 文は Button の label に入れない。操作は、枠のない（plain）短い言葉。
   expect(json).not.toContain('"label":"1. ')
   expect(json).toContain('"label":"＋ 定型文に追加"')
-  for (const [key, colour] of [['history-1', '#4fd1b8'], ['history-add-1', '#4fd1b8']] as const) {
+  for (const [key, colour] of [['history-1', 'suggestion'], ['history-add-1', 'suggestion']] as const) {
     const button = JSON.stringify(await ui.find({ key }))
     expect(button).toContain('"plain":true')
     expect(button).not.toContain('"variant"')
@@ -168,14 +168,14 @@ test('the panel opens on プロンプト; the open tab is a dark teal band with 
   expect(await tab('tab-quick')).not.toContain('"backgroundColor":"#f4c95d"')
   expect(await tab('tab-quick')).toContain('"bold":true')
   expect(await tab('tab-git')).toContain('"label":"Git"')
-  expect(await tab('tab-git')).toContain('"color":"#4fd1b8"')
+  expect(await tab('tab-git')).toContain('"color":"suggestion"')
   expect(await tab('tab-git')).not.toContain('backgroundColor')
   expect(await ui.find({ key: 'tab-history' })).toBeUndefined()
   await ui.press({ key: 'tab-git' })
   expect(await tab('tab-git')).toContain('"label":"▸ Git"')
   expect(await tab('tab-git')).toContain('"backgroundColor":"#2f4d47"')
   expect(await tab('tab-quick')).toContain('"label":"プロンプト"')
-  expect(await tab('tab-quick')).toContain('"color":"#4fd1b8"')
+  expect(await tab('tab-quick')).toContain('"color":"suggestion"')
   expect(await tab('tab-quick')).not.toContain('backgroundColor')
   await ui.unmount()
 })

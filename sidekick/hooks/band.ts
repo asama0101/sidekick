@@ -12,18 +12,18 @@ export function usageColor(percent: number): 'normal' | 'warning' | 'error' {
 }
 
 // 押せない操作の薄い字。
-export const OFF_COLOR = '#555a65'
+export const OFF_COLOR = 'subtle'
 
-// 帯の配色。ステータスラインの配色（モデルの系統ごとに色を分け、ブランチは水色）に合わせた、暗い背景で読める明るさの色。
-export const BRANCH_COLOR = '#4fd6e0'
+// 帯の配色。モデルの系統ごとに色を分ける。テーマの色名なので、明るいテーマでも暗いテーマでも読める。
+export const BRANCH_COLOR = 'suggestion'
 const MODEL_COLORS: [string, string][] = [
-  ['opus', '#d78bff'],
-  ['sonnet', '#4fd6e0'],
-  ['haiku', '#7db4ff'],
-  ['fable', '#7ff0f0'],
+  ['opus', 'merged'],
+  ['sonnet', 'suggestion'],
+  ['haiku', 'success'],
+  ['fable', 'claude'],
 ]
 
-// モデル名に含まれる系統名（小文字で判定）で色を分ける。どれにも当たらないときは水色。
+// モデル名に含まれる系統名（小文字で判定）で色を分ける。どれにも当たらないときはブランチと同じ色。
 export function modelColor(name: string): string {
   const lower = name.toLowerCase()
 
@@ -64,8 +64,8 @@ export function prettyModel(id: string): string {
   return id
 }
 
-// effort の色（ステータスラインと同じ）。low は灰色、medium は通常、high は水色、xhigh は紫、max は太字の紫。
-export const EFFORT_COLORS: Record<string, string | null> = { low: '#8a8f9c', medium: null, high: '#4fd6e0', xhigh: '#d78bff', max: '#d78bff' }
+// effort の色（ステータスラインと同じ）。low は灰色、medium は通常、high はブランチと同じ色、xhigh は紫、max は太字の紫。
+export const EFFORT_COLORS: Record<string, string | null> = { low: 'inactive', medium: null, high: 'suggestion', xhigh: 'merged', max: 'merged' }
 
 export function formatDuration(ms: number): string {
   const total = Math.floor(ms / 1000)

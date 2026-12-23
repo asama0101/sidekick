@@ -26,7 +26,7 @@ test('the reason and the numbered steps are drawn in a yellow frame headed 💡 
   const tree = draw({ items: ['a', 'b'], reason: 'R', recommended: null })
   const t = textsOf(tree)
   expect((tree as Node).props.borderStyle).toBe('round')
-  expect((tree as Node).props.borderColor).toBe('#f4c95d')
+  expect((tree as Node).props.borderColor).toBe('warning')
   expect(t[0]).toBe('💡 提案')
   expect(t.some(x => x.startsWith('━'))).toBe(false)
   expect(t).toContain('R')
