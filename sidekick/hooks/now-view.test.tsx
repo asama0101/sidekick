@@ -95,11 +95,11 @@ test('a zero duration and zero tokens are left out of the idle row', async () =>
 test('the frame is yellow while something runs and dark teal otherwise', async () => {
   const running = renderNow(ui, { ...NONE, running: { label: 'Bash', elapsedMs: 0 } }) as Node
   expect(running.props.borderStyle).toBe('round')
-  expect(running.props.borderColor).toBe('#f4c95d')
+  expect(running.props.borderColor).toBe('warning')
   const agent = renderNow(ui, { ...NONE, agents: [{ label: 'Explore', elapsedMs: 0 }] }) as Node
-  expect(agent.props.borderColor).toBe('#f4c95d')
+  expect(agent.props.borderColor).toBe('warning')
   const idle = renderNow(ui, { ...NONE, idle: { lastTurn: null } }) as Node
-  expect(idle.props.borderColor).toBe('#4a6b64')
+  expect(idle.props.borderColor).toBe('promptBorder')
 })
 
 test('止める and 原因を調べて wear square brackets and their colours; the labels stay as they were', async () => {
@@ -107,12 +107,12 @@ test('止める and 原因を調べて wear square brackets and their colours; t
   expect(buttonFaces(stop)).toEqual(['[■ 止める]'])
   expect(labelsOf(stop)).toEqual(['■ 止める'])
   const stopText = find(find(stop, n => n.type === 'Button')[0], n => n.type === 'Text')[0]!
-  expect(stopText.props.color).toBe('#ff8a80')
+  expect(stopText.props.color).toBe('error')
   const err = renderNow(ui, { ...NONE, error: { tool: 'Bash', kind: 'error' } })
   expect(buttonFaces(err)).toEqual(['[▶ 原因を調べて]'])
   expect(labelsOf(err)).toEqual(['▶ 原因を調べて'])
   const errText = find(find(err, n => n.type === 'Button')[0], n => n.type === 'Text')[0]!
-  expect(errText.props.color).toBe('#4fd1b8')
+  expect(errText.props.color).toBe('suggestion')
 })
 
 test('the idle row sits above the sub-agent rows, where the running row would be', async () => {

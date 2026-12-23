@@ -164,7 +164,7 @@ test('the tabs sit inside the last frame: the open tab is a dark teal band with 
   expect(open).toContain('"color":"#f4c95d"')
   expect(open).not.toContain('"backgroundColor":"#f4c95d"')
   const other = JSON.stringify(await ui.find({ key: 'tab-git' }))
-  expect(other).toContain('"color":"#4fd1b8"')
+  expect(other).toContain('"color":"suggestion"')
   expect(other).toContain('[🔀 Git]')
   await ui.press({ key: 'tab-git' })
   expect(JSON.stringify(await ui.find({ key: 'tab-git' }))).toContain('"backgroundColor":"#2f4d47"')

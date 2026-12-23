@@ -16,9 +16,9 @@ test('renderFrame draws a round border, dark teal by default and yellow with acc
   const plain = renderFrame(ui, { children: 'x' }) as Node
   expect(plain.props.borderStyle).toBe('round')
   expect(plain.props.borderColor).toBe(COLORS.frame)
-  expect(plain.props.borderColor).toBe('#4a6b64')
+  expect(plain.props.borderColor).toBe('promptBorder')
   const accent = renderFrame(ui, { accent: true, children: 'x' }) as Node
-  expect(accent.props.borderColor).toBe('#f4c95d')
+  expect(accent.props.borderColor).toBe('warning')
 })
 
 test('a title is the first child: a bold yellow Text; with no title there is no heading', async () => {
@@ -26,7 +26,7 @@ test('a title is the first child: a bold yellow Text; with no title there is no 
   const first = titled.children[0] as Node
   expect(first.type).toBe('Text')
   expect(first.props.bold).toBe(true)
-  expect(first.props.color).toBe('#f4c95d')
+  expect(first.props.color).toBe('warning')
   expect(first.children).toEqual(['定型文'])
   const bare = renderFrame(ui, { children: 'x' }) as Node
   expect(textsOf(bare)).toEqual([])
