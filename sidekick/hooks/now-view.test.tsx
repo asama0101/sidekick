@@ -92,14 +92,14 @@ test('a zero duration and zero tokens are left out of the idle row', async () =>
   expect(onlyTokens).toBe('💤 停止中  5k tokens')
 })
 
-test('the frame is yellow while something runs and dark teal otherwise', async () => {
+test('the frame is yellow while something runs and grey otherwise', async () => {
   const running = renderNow(ui, { ...NONE, running: { label: 'Bash', elapsedMs: 0 } }) as Node
   expect(running.props.borderStyle).toBe('round')
   expect(running.props.borderColor).toBe('warning')
   const agent = renderNow(ui, { ...NONE, agents: [{ label: 'Explore', elapsedMs: 0 }] }) as Node
   expect(agent.props.borderColor).toBe('warning')
   const idle = renderNow(ui, { ...NONE, idle: { lastTurn: null } }) as Node
-  expect(idle.props.borderColor).toBe('promptBorder')
+  expect(idle.props.borderColor).toBe('inactive')
 })
 
 test('止める and 原因を調べて wear square brackets and their colours; the labels stay as they were', async () => {
