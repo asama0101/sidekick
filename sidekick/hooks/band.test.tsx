@@ -94,8 +94,8 @@ test('parseForkReply: takes JSON from the first { to the last }', async () => {
   expect(r.steps).toEqual(['x'])
 })
 
-test('parseForkReply: broken JSON falls back to 判断待ち with no steps', async () => {
-  const want = { reason: '判断待ち', steps: [], recommended: null }
+test('parseForkReply: broken JSON falls back to 次の一手 with no steps', async () => {
+  const want = { reason: '次の一手', steps: [], recommended: null }
   expect(parseForkReply('{"steps":')).toEqual(want)
   expect(parseForkReply('no json')).toEqual(want)
 })
@@ -105,7 +105,7 @@ test('parseForkReply: length limits are exact, over-long values are dropped not 
   const s41 = 'あ'.repeat(41)
   const ok = parseForkReply(JSON.stringify({ reason: 'r'.repeat(30), steps: [s40, s41] }))
   expect(ok).toEqual({ reason: 'r'.repeat(30), steps: [s40], recommended: null })
-  expect(parseForkReply(JSON.stringify({ reason: 'r'.repeat(31), steps: [] })).reason).toBe('判断待ち')
+  expect(parseForkReply(JSON.stringify({ reason: 'r'.repeat(31), steps: [] })).reason).toBe('次の一手')
 })
 
 test('parseForkReply: keeps at most 4 steps', async () => {

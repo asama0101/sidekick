@@ -127,7 +127,7 @@ export function limitRows(
 const REASON_MAX = 30
 const STEP_MAX = 40
 const STEPS_MAX = 4
-const WAITING = '判断待ち'
+const WAITING = '次の一手'
 
 // 制御コードを除き、空白（改行を含む）を 1 つにまとめる。
 function clean(text: string): string {
@@ -172,10 +172,11 @@ export function parseForkReply(text: string): { reason: string; steps: string[];
 export function forkPrompt(): string {
   return [
     '直前の返答について、JSON だけを返してください。説明や前置きは書かないでください。',
-    '形式: {"reason": "<止まった理由、30字以内>", "steps": [...], "recommended": <番号または null>}',
-    'steps は、返答が人の判断を求めているとき（質問、案の選択、確認待ち、エラーの対処）だけ、次に頼みそうな行動を最大 4 個、1 つ 40 字以内の具体的な命令文で返す。判断が要らなければ空配列を返す。',
+    '形式: {"reason": "<今の状況、30字以内>", "steps": [...], "recommended": <番号または null>}',
+    'steps は、毎回、次に頼みそうな行動を 1〜4 個、1 つ 40 字以内の具体的な命令文で返す。空配列にしない。',
     'recommended は、steps のうち、あなたが勧める 1 つの番号（0 始まり）。案を比べて勧められるときだけ書き、勧める案がなければ null にする。',
-    '返答にない新しい作業を足さない。',
+    '返答が人の判断を待っているとき（質問、案の選択、確認待ち、エラーの対処）は、その答えになる行動を返す。待っていないときは、会話の流れから自然な次の一手（テスト、レビュー、コミットなど）を返す。',
+    'push、マージ、削除、リリースなどの取り消しにくい操作は、返答がその確認を求めているときだけ返す。',
   ].join('\n')
 }
 
