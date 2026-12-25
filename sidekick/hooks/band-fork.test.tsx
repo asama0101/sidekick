@@ -131,14 +131,16 @@ async function turn($: any, turnId = 't1') {
 test('forkPrompt asks for JSON only, with no goal, and the limits', async () => {
   const p = forkPrompt()
   expect(p).toContain('JSON だけ')
-  expect(p).toContain('{"reason": "<止まった理由、30字以内>", "steps": [...], "recommended": <番号または null>}')
+  expect(p).toContain('{"reason": "<今の状況、30字以内>", "steps": [...], "recommended": <番号または null>}')
   expect(p).not.toContain('goal')
   expect(p).not.toContain('ゴール')
   expect(p).toContain('recommended は、steps のうち')
-  expect(p).toContain('最大 4 個')
+  expect(p).toContain('1〜4 個')
   expect(p).toContain('1 つ 40 字以内')
-  expect(p).toContain('空配列')
-  expect(p).toContain('返答にない新しい作業を足さない')
+  expect(p).toContain('空配列にしない')
+  expect(p).toContain('自然な次の一手')
+  expect(p).toContain('取り消しにくい操作')
+  expect(p).not.toContain('返答にない新しい作業を足さない')
 })
 
 test('turn.complete (answer) calls fork once with effort low, and does not wait for it', async ($, on) => {
