@@ -1,0 +1,19 @@
+# PR ごとに、docs/development.md の「テスト」と同じ 2 つのコマンドを実行する。
+# どちらもログインや API キーなしで動く。
+name: test
+
+on: pull_request
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    # テストが Windows のパス（D:/p など）を前提にしているため、Linux では 2 件落ちる。
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - run: npm install -g @anthropic-ai/claude-code
+      - run: claude plugin validate sidekick
+      - run: claude plugin test sidekick
