@@ -1,7 +1,6 @@
 // 定型文まわりの表示（コマンドの行・定型文の一覧・プロンプトタブ）。受け取った値を描くだけで、`$` も atom も触らない。
 import { OFF_COLOR } from './band'
 import { stripControl } from './lib'
-import { renderMore, shownCount } from './more'
 import { renderFrame } from './frame'
 import { bracket, COLORS } from './theme'
 
@@ -47,12 +46,9 @@ export function renderCommandRow(ui: Pick<Ui, 'Box' | 'Text' | 'Button'>, a: Com
 export type PhraseListArgs = {
   // 定型文のうち `/` で始まらないもの。
   phrases: readonly string[]
-  // 「もっと見る」を開いているか。
-  open: boolean
   onSend(text: string): void
   onRemove(text: string): void
   onMove(text: string, delta: number): void
-  onToggleMore(): void
 }
 
 // 「定型文」の枠。見出しと一覧。
@@ -67,7 +63,7 @@ export function renderPhraseList(ui: Pick<Ui, 'Box' | 'Text' | 'Button'>, a: Phr
       children: (
         <Box flexDirection="column" gap={1}>
           {phrases.length === 0 && <Text color={COLORS.muted}>なし</Text>}
-          {phrases.slice(0, shownCount(phrases.length, a.open)).map((text, i) => (
+          {phrases.map((text, i) => (
             <Box flexDirection="column">
               <Text>{stripControl(text)}</Text>
               <Box gap={2}>
@@ -95,7 +91,6 @@ export function renderPhraseList(ui: Pick<Ui, 'Box' | 'Text' | 'Button'>, a: Phr
               </Box>
             </Box>
           ))}
-          {renderMore({ Text, Button }, { tab: 'quick', total: phrases.length, open: a.open, onToggle: a.onToggleMore })}
         </Box>
       ),
     },
@@ -106,23 +101,20 @@ export type PromptTabArgs = {
   // 定型文の総数（コマンドを含む）。足すたびに入力欄を作り直すための印。
   total: number
   onAdd(text: string): void
-  // 折りたたんだ「最近送った文」。body は、開いているときだけ描く一覧（描画済み）。
-  recent: { count: number; open: boolean; onToggleOpen(): void; body: any }
+  // 「最近送った文」。body は、描画済みの一覧。
+  recent: { count: number; body: any }
 }
 
 // 「プロンプト」タブの中身。新しい定型文の入力欄と、最近送った文。
-export function renderPromptTab(ui: Ui, a: PromptTabArgs) {
-  const { Box, Text, Button, Input } = ui
-  const recentLabel = `${a.recent.open ? '▾' : '▸'} 最近送った文（${a.recent.count}）`
+export function renderPromptTab(ui: Pick<Ui, 'Box' | 'Text' | 'Input'>, a: PromptTabArgs) {
+  const { Box, Text, Input } = ui
 
   return (
     <Box flexDirection="column" gap={1}>
       {/* 文を足すと key が変わって作り直され、入力欄が空になる。足せなかったとき（空・重複）は、入力した文が残る。 */}
       <Input key={`quick-new-${a.total}`} placeholder="新しい定型文を入力して Enter（/ で始めると、コマンドの行に出る）" submitLabel="追加" onSubmit={(value: string) => a.onAdd(value)} />
-      <Button key="recent-toggle" plain label={recentLabel} onPress={() => a.recent.onToggleOpen()}>
-        <Text color={COLORS.button}>{bracket(recentLabel)}</Text>
-      </Button>
-      {a.recent.open && a.recent.body}
+      <Text bold color={COLORS.head}>{`最近送った文（${a.recent.count}）`}</Text>
+      {a.recent.body}
     </Box>
   )
 }

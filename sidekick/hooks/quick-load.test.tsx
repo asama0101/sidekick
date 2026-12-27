@@ -52,7 +52,7 @@ function fakeEngine(on: any, entries: Record<string, unknown>, failGets = 0) {
 }
 
 const start = ($: any) => $.session.start({ cwd: 'D:/p', surface: 'terminal', interactive: true })
-const labels = async (ui: any): Promise<string[]> => textsOf(await ui.drawn()).filter(text => !/^\[?[▲▼] /.test(text) && !text.startsWith('━━') && !text.startsWith('💤') && !['定型文', 'コマンド'].includes(text) && !/^\s*━+$/.test(text))
+const labels = async (ui: any): Promise<string[]> => textsOf(await ui.drawn()).filter((text, i, all) => !all.slice(0, i + 1).some(t => t.startsWith('最近送った文（')) && !/^\[?[▲▼] /.test(text) && !text.startsWith('━━') && !text.startsWith('💤') && !['定型文', 'コマンド'].includes(text) && !/^\s*━+$/.test(text))
 const open = async ($: any) => {
   const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
   await ui.press({ key: 'tab-quick' })

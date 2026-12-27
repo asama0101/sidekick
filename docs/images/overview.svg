@@ -66,6 +66,6 @@
 <rect x="648" y="342" width="110" height="20" rx="3" fill="#2f4d47"/><text x="654" y="357" class="hd2">▸ 💬 プロンプト</text>
 <rect x="562" y="368" width="296" height="22" rx="3" fill="#0f1614" stroke="#2c3b38"/>
 <text x="570" y="384" class="md">新しい定型文を入力して Enter</text>
-<text x="564" y="414" class="bt2">[▸ 最近送った文（3）]</text>
+<text x="564" y="414" class="hd2">最近送った文（3）</text>
 </g>
 </svg>

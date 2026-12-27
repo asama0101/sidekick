@@ -1,7 +1,7 @@
 import { expect, test } from 'claude-code/testing'
 
 import { preview } from './lib'
-import { ESC, ancestorsOf, parentOf, textsOf } from './test-kit'
+import { ESC, ancestorsOf, textsOf } from './test-kit'
 
 const PANE = {
   plugin: 'sidekick',
@@ -45,7 +45,6 @@ test('history lists sent prompts newest first with numbers, keeping duplicates',
   }
   const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
   await ui.press({ key: 'tab-quick' })
-  await ui.press({ key: 'recent-toggle' })
   expect(await rows(ui)).toEqual(['4. third', '3. second', '2. second', '1. first'])
   await ui.unmount()
 })
@@ -57,42 +56,17 @@ test('history does not record blank prompts and passes the prompt through unchan
   await send($, 'real')
   const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
   await ui.press({ key: 'tab-quick' })
-  await ui.press({ key: 'recent-toggle' })
   expect(await rows(ui)).toEqual(['1. real'])
   await ui.unmount()
 })
 
-test('history shows 60 characters; the full-text action turns that very line into the whole prompt, and back', async ($, on) => {
+test('history shows 60 characters, with no button to show the whole prompt', async ($, on) => {
   fakeEngine(on)
-  const long = `${'a'.repeat(60)}${'b'.repeat(40)}`
-  await send($, long)
+  await send($, `${'a'.repeat(60)}${'b'.repeat(40)}`)
   const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
   await ui.press({ key: 'tab-quick' })
-  await ui.press({ key: 'recent-toggle' })
   expect(await rows(ui)).toEqual([`1. ${'a'.repeat(60)}…`])
-  expect(JSON.stringify(await ui.find({ key: 'history-1' }))).toContain('"label":"▾ 全文"')
-  await ui.press({ key: 'history-1' })
-  // 全文は、別の行に足さず、いま出ている行そのものが全文になる。
-  expect(await rows(ui)).toEqual([`1. ${long}`])
-  expect(JSON.stringify(await ui.find({ key: 'history-1' }))).toContain('"label":"▴ 短く"')
-  await ui.press({ key: 'history-1' })
-  expect(await rows(ui)).toEqual([`1. ${'a'.repeat(60)}…`])
-  await ui.unmount()
-})
-
-test('only one line is expanded at a time: opening another shortens the first', async ($, on) => {
-  fakeEngine(on)
-  const first = `${'a'.repeat(60)}${'b'.repeat(40)}`
-  const second = `${'c'.repeat(60)}${'d'.repeat(40)}`
-  await send($, first)
-  await send($, second)
-  const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
-  await ui.press({ key: 'tab-quick' })
-  await ui.press({ key: 'recent-toggle' })
-  await ui.press({ key: 'history-1' })
-  expect(await rows(ui)).toEqual([`2. ${'c'.repeat(60)}…`, `1. ${first}`])
-  await ui.press({ key: 'history-2' })
-  expect(await rows(ui)).toEqual([`2. ${second}`, `1. ${'a'.repeat(60)}…`])
+  expect(await ui.find({ key: 'history-1' })).toBeUndefined()
   await ui.unmount()
 })
 
@@ -103,27 +77,19 @@ test('the prompt is plain text; actions are borderless words on the next line, w
   await send($, 'second')
   const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
   await ui.press({ key: 'tab-quick' })
-  await ui.press({ key: 'recent-toggle' })
   const tree = await ui.drawn()
   const json = JSON.stringify(tree)
   // 文は Button の label に入れない。操作は、枠のない（plain）短い言葉。
   expect(json).not.toContain('"label":"1. ')
   expect(json).toContain('"label":"＋ 定型文に追加"')
-  for (const [key, colour] of [['history-1', 'suggestion'], ['history-add-1', 'suggestion']] as const) {
-    const button = JSON.stringify(await ui.find({ key }))
-    expect(button).toContain('"plain":true')
-    expect(button).not.toContain('"variant"')
-    // 操作は、角かっこで囲んだ 1 つの Text（どちらも押せるボタンなので、青緑）。
-    expect(button).toContain(`"color":"${colour}"`)
-  }
-  expect(JSON.stringify(await ui.find({ key: 'history-1' }))).toContain('"children":["[▾ 全文]"]')
-  expect(JSON.stringify(await ui.find({ key: 'history-add-1' }))).toContain('"children":["[＋ 定型文に追加]"]')
-  // 2 つの操作は同じ段にあり、その段に文は入っていない。
-  const actions = parentOf(tree, 'history-1')
-  expect(parentOf(tree, 'history-add-1')).toBe(actions)
-  expect(JSON.stringify(actions)).not.toContain('xxxx')
+  const button = JSON.stringify(await ui.find({ key: 'history-add-1' }))
+  expect(button).toContain('"plain":true')
+  expect(button).not.toContain('"variant"')
+  // 操作は、角かっこで囲んだ 1 つの Text（押せるボタンなので、青緑）。
+  expect(button).toContain('"color":"suggestion"')
+  expect(button).toContain('"children":["[＋ 定型文に追加]"]')
   // 履歴の一覧は縦並びで、項目の間に空行（gap 1）がある。
-  const list = ancestorsOf(tree, 'history-1').some(
+  const list = ancestorsOf(tree, 'history-add-1').some(
     box => (box.props as { flexDirection?: string; gap?: number } | undefined)?.gap === 1 &&
       (box.props as { flexDirection?: string } | undefined)?.flexDirection === 'column',
   )
@@ -131,18 +97,13 @@ test('the prompt is plain text; actions are borderless words on the next line, w
   await ui.unmount()
 })
 
-test('history: the newest 5 show; 「もっと見る」 opens the older ones', async ($, on) => {
+test('history: every prompt shows, with no 「もっと見る」', async ($, on) => {
   fakeEngine(on)
   for (let i = 1; i <= 7; i++) await send($, `h${i}`)
   const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
   await ui.press({ key: 'tab-quick' })
-  await ui.press({ key: 'recent-toggle' })
-  expect(await rows(ui)).toEqual(['7. h7', '6. h6', '5. h5', '4. h4', '3. h3'])
-  expect(JSON.stringify(await ui.find({ key: 'more-history' }))).toContain('あと 2 件')
-  await ui.press({ key: 'more-history' })
   expect(await rows(ui)).toEqual(['7. h7', '6. h6', '5. h5', '4. h4', '3. h3', '2. h2', '1. h1'])
-  await ui.press({ key: 'more-history' })
-  expect(await rows(ui)).toHaveLength(5)
+  expect(await ui.find({ key: 'more-history' })).toBeUndefined()
   await ui.unmount()
 })
 
@@ -209,7 +170,6 @@ test('history shows a note when nothing was sent', async ($, on) => {
   fakeEngine(on)
   const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
   await ui.press({ key: 'tab-quick' })
-  await ui.press({ key: 'recent-toggle' })
   expect(await ui.find({ type: 'Text', text: 'なし' })).toBeDefined()
   await ui.unmount()
 })
@@ -224,7 +184,6 @@ test('history records only prompts the user sent: Enter, the phone or web, and t
   await send($, 'loop', { kind: 'scheduled-trigger' })
   const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
   await ui.press({ key: 'tab-quick' })
-  await ui.press({ key: 'recent-toggle' })
   expect(await rows(ui)).toEqual(['3. quick', '2. remote', '1. typed'])
   await ui.unmount()
 })
