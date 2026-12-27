@@ -1,0 +1,19 @@
+# PR ごとに、docs/development.md の「テスト」と同じ 2 つのコマンドを実行する。
+# どちらもログインや API キーなしで動く。
+name: test
+
+on: pull_request
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      # 版を固定する。Claude Code の更新だけで CI が落ちないようにするため。
+      - run: npm install -g @anthropic-ai/claude-code@2.1.358
+      - run: claude plugin validate sidekick
+      - run: claude plugin test sidekick

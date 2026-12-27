@@ -24,4 +24,4 @@ claude plugin test sidekick
 claude plugin validate sidekick
 ```
 
-CI（GitHub Actions）は置いていない。PR を出す前に、手元で上の 2 つを実行する。
+PR を出すと、CI（GitHub Actions、`.github/workflows/test.yml`）が同じ 2 つを実行する。CI で使う Claude Code の版は固定してあるので、新しい版の機能を使うときは、`test.yml` の版も上げる。
