@@ -24,4 +24,4 @@ claude plugin test sidekick
 claude plugin validate sidekick
 ```
 
-PR を出すと、CI（GitHub Actions、`.github/workflows/test.yml`）が同じ 2 つを実行する。CI で使う Claude Code の版は固定してあるので、新しい版の機能を使うときは、`test.yml` の版も上げる。
+PR を出すと、CI（GitHub Actions、`.github/workflows/test.yml`）が同じ 2 つを実行する。CI は、実行のたびに Claude Code の最新版を入れる。
