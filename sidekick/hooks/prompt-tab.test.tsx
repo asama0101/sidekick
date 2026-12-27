@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-import { labelsOf, textsOf } from './test-kit'
+import { textsOf } from './test-kit'
 
 const PANE = {
   plugin: 'sidekick',
@@ -38,20 +38,16 @@ test('the pane has two tabs, プロンプト and Git, and no 履歴 tab', async 
   await ui.unmount()
 })
 
-test('the プロンプト tab folds 最近送った文; the toggle opens it, and ＋ 定型文に追加 adds to the list', async ($, on) => {
+test('the プロンプト tab always shows 最近送った文, and ＋ 定型文に追加 adds to the list', async ($, on) => {
   fakeEngine(on)
   await send($, 'hello')
   const ui = await mount($)
   await ui.press({ key: 'tab-quick' })
-  expect(labelsOf(await ui.drawn())).toContain('▸ 最近送った文（1）')
-  expect(textsOf(await ui.drawn()).filter(t => /^[0-9]+\. /.test(t))).toEqual([])
-  await ui.press({ key: 'recent-toggle' })
-  expect(labelsOf(await ui.drawn())).toContain('▾ 最近送った文（1）')
+  expect(await ui.find({ key: 'recent-toggle' })).toBeUndefined()
+  expect(textsOf(await ui.drawn())).toContain('最近送った文（1）')
   expect(textsOf(await ui.drawn()).filter(t => /^[0-9]+\. /.test(t))).toEqual(['1. hello'])
   await ui.press({ key: 'history-add-1' })
   expect(textsOf(await ui.drawn()).filter(t => t === 'hello')).toHaveLength(1)
-  await ui.press({ key: 'recent-toggle' })
-  expect(labelsOf(await ui.drawn())).toContain('▸ 最近送った文（1）')
   await ui.unmount()
 })
 

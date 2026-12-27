@@ -31,11 +31,10 @@ const SHAPE = { shape: 'desk-1' } as const
 const history = atom({ plugin: 'sidekick', key: 'history' } as const, [], SHAPE)
 const quick = atom({ plugin: 'sidekick', key: 'quick' } as const, [...DEFAULT_QUICK], SHAPE)
 const tab = atom({ plugin: 'sidekick', key: 'tab' } as const, 'git' as Tab)
-const selected = atom({ plugin: 'sidekick', key: 'selected' } as const, null as number | null)
 // 「今はしない」を押した、リリースの状態の目印（releaseKey）。状態（最新のタグ・未リリースの数）が変わると目印も変わり、また聞く。ストアにも残す。
 const releaseSkip = atom({ plugin: 'sidekick', key: 'releaseSkip' } as const, [] as string[])
-// 一覧の「もっと見る」を開いているか。タブごと。
-const more = atom({ plugin: 'sidekick', key: 'more' } as const, { quick: false, history: false, git: false })
+// Git タブの一覧の「もっと見る」を開いているか。
+const more = atom({ plugin: 'sidekick', key: 'more' } as const, { git: false })
 const snapshot = atom({ plugin: 'sidekick', key: 'snapshot' } as const, null as Snapshot | null)
 const bandGit = atom({ plugin: 'sidekick', key: 'bandGit' } as const, null as { branch: string | null; dirtyCount: number | null } | null)
 const band = atom(
@@ -67,8 +66,6 @@ const usageView = atom(
     rateLimits: [] as { kind: string; percentUsed: number; resetsAt?: string }[],
   },
 )
-// 「最近送った文」の節を開いているか。
-const recentOpen = atom({ plugin: 'sidekick', key: 'recentOpen' } as const, false)
 
 // 概算の取得のまとめ。running: 取得中、again: 取得中に要求が来た（終わった直後に 1 回だけ取り直す）。session.start で戻す。
 const bandFetch = { running: false, again: false }
@@ -803,7 +800,6 @@ export const register: Register = on => {
     const b = await read($, band)
     const u = await read($, usageView)
     const opened = await read($, more)
-    const toggleMore = (id: 'quick' | 'history' | 'git') => void (clearGuard.reset(), update($, more, v => ({ ...v, [id]: !v[id] })).catch(() => {}))
     // 一覧が空のときは、保存先を読み直す（session.start で読めなかったときの保険）。
     // 描画の中では状態を書けないので、読むだけ。atom へは、ボタンを押したときに反映する。
     let allPhrases = await read($, quick)
@@ -820,7 +816,7 @@ export const register: Register = on => {
           selected: await read($, branchSel),
           columns: e.props.bodyColumns,
           onSelect: name => void selectBranch($, desk, name),
-          more: { open: opened.git, onToggle: () => toggleMore('git') },
+          more: { open: opened.git, onToggle: () => void (clearGuard.reset(), update($, more, v => ({ ...v, git: !v.git })).catch(() => {})) },
           onNext: next => void pressNext($, next),
           release: { skipped: await read($, releaseSkip), onSkip: key => void skipRelease($, desk, key) },
           busy: b.state === 'running',
@@ -828,29 +824,20 @@ export const register: Register = on => {
       )
     } else {
       const sent = await read($, history)
-      const isRecentOpen = await read($, recentOpen)
       body = renderPromptTab(
-        { Box, Text, Button, Input },
+        { Box, Text, Input },
         {
           total: allPhrases.length,
           onAdd: value => void saveQuick($, list => addQuick(list, value)).catch(() => {}),
           recent: {
             count: sent.length,
-            open: isRecentOpen,
-            onToggleOpen: () => void (clearGuard.reset(), update($, recentOpen, v => !v).catch(() => {})),
-            body: isRecentOpen
-              ? renderHistoryTab(
-                  { Box, Text, Button },
-                  {
-                    sent,
-                    chosen: await read($, selected),
-                    open: opened.history,
-                    onToggleFull: n => void (clearGuard.reset(), update($, selected, now => (now === n ? null : n)).catch(() => {})),
-                    onAddQuick: text => void saveQuick($, list => addQuick(list, text)).catch(() => {}),
-                    onToggleMore: () => toggleMore('history'),
-                  },
-                )
-              : null,
+            body: renderHistoryTab(
+              { Box, Text, Button },
+              {
+                sent,
+                onAddQuick: text => void saveQuick($, list => addQuick(list, text)).catch(() => {}),
+              },
+            ),
           },
         },
       )
@@ -882,11 +869,9 @@ export const register: Register = on => {
         })}
         {renderPhraseList({ Box, Text, Button }, {
           phrases: texts,
-          open: opened.quick,
           onSend: text => void sendQuick($, text),
           onRemove: text => void saveQuick($, list => removeQuick(list, list.indexOf(text))).catch(() => {}),
           onMove: (text, delta) => void saveQuick($, list => moveQuickInGroup(list, text, delta)).catch(() => {}),
-          onToggleMore: () => toggleMore('quick'),
         })}
         {renderFrame({ Box, Text }, {
           children: (

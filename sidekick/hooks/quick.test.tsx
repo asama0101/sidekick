@@ -47,8 +47,8 @@ function fakeEngine(on: any, entries?: Record<string, unknown>) {
 
 const start = ($: any) => $.session.start({ cwd: 'D:/p', surface: 'terminal', interactive: true })
 const send = ($: any, text: string, origin: any = { kind: 'composer' }) => $.prompt.submit({ text, origin })
-// 定型文の一覧は、ふつうの Text。ボタンの label は props にあり、children には入らない。
-const labels = async (ui: any): Promise<string[]> => textsOf(await ui.drawn()).filter(text => !/^\[?[▲▼] /.test(text) && !text.startsWith('━━') && !text.startsWith('💤') && !['定型文', 'コマンド'].includes(text) && !/^\s*━+$/.test(text))
+// 定型文の一覧は、ふつうの Text。ボタンの label は props にあり、children には入らない。下の「最近送った文」の節は読まない。
+const labels = async (ui: any): Promise<string[]> => textsOf(await ui.drawn()).filter((text, i, all) => !all.slice(0, i + 1).some(t => t.startsWith('最近送った文（')) && !/^\[?[▲▼] /.test(text) && !text.startsWith('━━') && !text.startsWith('💤') && !['定型文', 'コマンド'].includes(text) && !/^\s*━+$/.test(text))
 const open = async ($: any) => {
   const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
   await ui.press({ key: 'tab-quick' })
@@ -142,25 +142,11 @@ test('every row has the same four actions in the same order: 送信, 削除, 上
 
 const SEVEN = ['p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7']
 
-test('quick: only the first 5 phrases show; 「もっと見る」 opens the rest and 「閉じる」 closes them', async ($, on) => {
+test('quick: every phrase shows, with no 「もっと見る」', async ($, on) => {
   fakeEngine(on, { quick: SEVEN })
   await start($)
   const ui = await open($)
-  expect(await labels(ui)).toEqual(['p1', 'p2', 'p3', 'p4', 'p5'])
-  expect(JSON.stringify(await ui.find({ key: 'more-quick' }))).toContain('▾ もっと見る（あと 2 件）')
-  await ui.press({ key: 'more-quick' })
   expect(await labels(ui)).toEqual(SEVEN)
-  expect(JSON.stringify(await ui.find({ key: 'more-quick' }))).toContain('▴ 閉じる')
-  await ui.press({ key: 'more-quick' })
-  expect(await labels(ui)).toEqual(['p1', 'p2', 'p3', 'p4', 'p5'])
-  await ui.unmount()
-})
-
-test('quick: 5 phrases or fewer have no 「もっと見る」', async ($, on) => {
-  fakeEngine(on, { quick: SEVEN.slice(0, 5) })
-  await start($)
-  const ui = await open($)
-  expect(await labels(ui)).toEqual(SEVEN.slice(0, 5))
   expect(await ui.find({ key: 'more-quick' })).toBeUndefined()
   await ui.unmount()
 })
@@ -200,10 +186,8 @@ test('adding from history keeps one copy and saves to the store', async ($, on) 
   await send($, 'レビューして')
   const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
   await ui.press({ key: 'tab-quick' })
-  await ui.press({ key: 'recent-toggle' })
   await ui.press({ key: 'history-add-1' })
   await ui.press({ key: 'history-add-1' })
-  await ui.press({ key: 'recent-toggle' })
   expect(await labels(ui)).toEqual([...PHRASES, 'レビューして'])
   expect(saved.get('quick')).toEqual([...PHRASES, 'レビューして'])
   await ui.unmount()
@@ -464,7 +448,7 @@ test('the command row is a framed box headed コマンド; each command and its 
 })
 
 test('the phrase list is a framed box headed 定型文; 送信 is teal, 削除 red, the movers grey; the ends keep a dim bracketed slot', async () => {
-  const tree = renderPhraseList(pure, { phrases: ['a', 'b'], open: false, onSend: noop, onRemove: noop, onMove: noop, onToggleMore: noop }) as PNode
+  const tree = renderPhraseList(pure, { phrases: ['a', 'b'], onSend: noop, onRemove: noop, onMove: noop }) as PNode
   expect(tree.props.borderStyle).toBe('round')
   expect(textsOf(tree)[0]).toBe('定型文')
   expect(buttonFaces(tree)).toEqual(['[▶ 送信]', '[× 削除]', '[▼ 下へ]', '[▶ 送信]', '[× 削除]', '[▲ 上へ]'])

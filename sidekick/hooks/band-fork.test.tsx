@@ -432,8 +432,6 @@ test('a step sent by a click lands in the history', async ($, on) => {
   await turn($)
   await ui.press({ key: 'band-step-0' })
   await settle()
-  await ui.press({ key: 'recent-toggle' })
-  await settle()
   expect(await draw(ui)).toContain('1. 案 A で進めて')
   await ui.unmount()
 })
