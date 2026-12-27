@@ -9,8 +9,8 @@
   <text x="24.0" y="80" fill="#858585">🌐 リモート</text>
   <text x="131.0" y="80" fill="#b1b9f9">origin</text>
   <text x="201.0" y="80" fill="#d4d4d4">github.com/example/my-app</text>
-  <text x="24.0" y="124" fill="#6fcf97" font-weight="bold">＊feat feat/login  ↑2  マージ待ち</text>
-  <text x="24.0" y="146" fill="#b1b9f9">　fix fix/typo  次: push</text>
+  <text x="24.0" y="124" fill="#6fcf97" font-weight="bold">＊feat feat/login  マージ待ち</text>
+  <text x="24.0" y="146" fill="#b1b9f9">　fix fix/typo  ↑2  次: push</text>
   <text x="24.0" y="168" fill="#858585">　既定 main  既定</text>
   <text x="24" y="212" fill="#d4d4d4" font-weight="bold">feat/login</text>
   <text x="24" y="234" fill="#6fcf97">┌</text>
